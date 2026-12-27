@@ -17,6 +17,11 @@
   <a href="#参与开发">参与开发</a>
 </p>
 
+> [!IMPORTANT]
+> **TLDR 1.0 · Active Development**
+>
+> 项目正在积极开发中，部分功能和站点适配可能还不稳定。遇到问题，欢迎[提交反馈](https://github.com/norberia/TLDR/issues)。
+
 <p align="center">
   <img src="docs/temperature.png" width="840" alt="模拟新闻对比。原标题写着「冷空气来了，上海明天 −12℃？」。TLDR 改写为「上海明天预计降温 12℃，最低气温 5℃」。"><br>
   <sub>模拟新闻，城市和气温仅作演示。</sub>
