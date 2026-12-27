@@ -33,24 +33,6 @@
         <input id="key" type="password" autocomplete="off" placeholder="sk-…" spellcheck="false" />
         <label for="model">模型名称</label>
         <input id="model" required placeholder="填写服务商提供的模型 ID" spellcheck="false" />
-        <details>
-          <summary>补读 X 折叠内容（可选）</summary>
-          <p class="note">
-            默认只总结页面已加载的帖子。如需补读长帖和作者续帖，可使用自己的 X
-            API，可能产生额外费用。
-          </p>
-          <label for="xToken">X API Bearer Token</label>
-          <input
-            id="xToken"
-            type="password"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="留空即可使用基础摘要"
-          />
-          <p class="note">
-            只填 X 开发者应用的令牌。仅发送给 api.x.com，清空并保存可停用。测试连接仅检查模型。
-          </p>
-        </details>
         <div><button id="test" type="button">测试连接</button><button id="save">保存</button></div>
         <output role="status" aria-live="polite"></output>
       </form>

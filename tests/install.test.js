@@ -19,7 +19,7 @@ test(
     const origin = 'chrome-extension://' + new URL(worker.url()).host
     const page = await context.newPage()
     await page.goto(origin + '/options.html')
-    assert.equal(await page.locator('input:visible').count(), 3)
+    assert.equal(await page.locator('input').count(), 3)
     assert.equal(await page.inputValue('#key'), '')
     const requests = []
     await context.route('**/*', (route) => {

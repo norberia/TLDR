@@ -1,10 +1,18 @@
 import './sites.js'
-import { completePosts, resetXLimit } from './x-api.js'
+import './x-thread.js'
 import { generate } from './model.js'
 
 const local = chrome.storage.local
 const ready = local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
 chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage())
+
+// Remove the retired optional credential on upgrade without changing the model.
+chrome.runtime.onInstalled.addListener(async () => {
+  const { config } = await local.get('config')
+  if (!config || !Object.hasOwn(config, 'xToken')) return
+  delete config.xToken
+  await local.set({ config })
+})
 
 const pending = new Map()
 let pausedUntil = 0
@@ -124,15 +132,14 @@ async function ask(config, body, kind) {
 // loaded continuation gets a different key. Only summaries live in memory.
 const postCache = new Map()
 async function summarize(posts, config, key) {
-  const expanded = await completePosts(posts, config.xToken)
   if ((await local.get('config')).config?.version !== config.version) return null
-  const text = expanded.map((p) => p.text).join('\n\n')
-  const partial = xThread.incomplete(expanded) || text.length > 6000
+  const text = posts.map((p) => p.text).join('\n\n')
+  const partial = xThread.incomplete(posts) || text.length > 6000
   const excerpt = xThread.excerpt(text)
   const result = await ask(config, excerpt, 'post')
   if (!result?.title) return result
   if (result.evidence.includes('…中间省略…')) return null
-  const value = { ...result, partial, count: text.length > 6000 ? 1 : expanded.length }
+  const value = { ...result, partial, count: text.length > 6000 ? 1 : posts.length }
   if (postCache.size >= 250) postCache.delete(postCache.keys().next().value)
   postCache.set(key, { value, expires: Date.now() + (partial ? 60000 : 1800000) })
   return value
@@ -207,7 +214,6 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== 'local' || !changes.config) return
   pausedUntil = 0
   postCache.clear()
-  resetXLimit()
   for (const tab of await chrome.tabs.query({})) {
     chrome.tabs.sendMessage(tab.id, { type: 'refresh' }).catch(() => {})
   }

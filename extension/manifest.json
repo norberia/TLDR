@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "TLDR · 新闻直说",
   "description": "用自己的模型读正文、改写新闻标题，把 X 上的中英文长帖和串帖总结成一句话。",
-  "version": "1.1",
+  "version": "1.1.1",
   "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" },
   "minimum_chrome_version": "120",
   "permissions": ["storage"],

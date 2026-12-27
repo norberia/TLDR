@@ -41,25 +41,20 @@ test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
   })
   t.after(() => context.close())
   const worker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'))
-  const configure = (xToken) =>
-    worker.evaluate(
-      (xToken) =>
-        chrome.storage.local.set({
-          config: {
-            base: 'https://www.sohu.com/test',
-            key: 'model-only',
-            model: 'fixture',
-            version: crypto.randomUUID(),
-            xToken,
-          },
-        }),
-      xToken,
-    )
-  await configure('')
+  await worker.evaluate(() =>
+    chrome.storage.local.set({
+      config: {
+        base: 'https://www.sohu.com/test',
+        key: 'model-only',
+        model: 'fixture',
+        version: crypto.randomUUID(),
+      },
+    }),
+  )
   const page = await context.newPage()
   page.setDefaultTimeout(5500)
   const model = [],
-    api = []
+    unexpected = []
   const zh =
     '卧槽，等了好久终于有了消息！\n市图书馆将从下周起每周五延长开放时间，原来的闭馆安排也有变动，周末还会上新一批大家一直盼着的书。'
   const en =
@@ -84,13 +79,6 @@ test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
     await page.goto('https://x.com/' + path)
   }
   const mark = (id) => page.locator('#post' + id + ' [data-tldr-post]')
-  const mockData = (id, author_id, text, parent) => ({
-    id,
-    author_id,
-    text,
-    conversation_id: '500',
-    referenced_tweets: parent ? [{ type: 'replied_to', id: parent }] : [],
-  })
   await context.route('**/*', async (route) => {
     const req = route.request()
     const url = new URL(req.url())
@@ -101,33 +89,10 @@ test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
       <style>body{margin:0;font:16px/1.45 system-ui;color:#151515}article{max-width:480px;padding:18px 20px;border-bottom:1px solid #ddd}a,[role=group] button{color:#666;text-decoration:none;background:none;border:0;font:13px system-ui;padding:0} [role=group]{display:flex;gap:70px;margin-top:14px}[data-testid=User-Name]{margin-bottom:8px}</style>
       <main>${feed}</main>`,
       })
-    if (url.hostname === 'api.x.com') {
-      api.push({
-        path: url.pathname,
-        query: url.searchParams.get('query'),
-        auth: req.headers().authorization,
-      })
-      if (url.pathname.endsWith('/500'))
-        return route.fulfill({ json: { data: mockData('500', '7', en) } })
-      if (url.pathname.endsWith('/600'))
-        return route.fulfill({
-          json: {
-            data: { ...mockData('600', '9', 'The library…'), note_tweet: { text: expanded } },
-          },
-        })
-      if (url.pathname.endsWith('/recent'))
-        return route.fulfill({
-          json: {
-            data: [
-              mockData('520', '99', 'INTRUDER (2/2)', '500'),
-              mockData('521', '7', 'UNRELATED (2/2)', '520'),
-              mockData('522', '7', ending, '500'),
-            ],
-          },
-        })
-      return route.fulfill({ status: 429 })
+    if (url.hostname !== 'www.sohu.com') {
+      unexpected.push(url.origin)
+      return route.abort()
     }
-    if (url.hostname !== 'www.sohu.com') return route.abort()
     const { messages } = req.postDataJSON()
     const body = messages[1].content
     model.push({ body, auth: req.headers().authorization, prompt: messages[0].content })
@@ -166,7 +131,9 @@ test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
       assert.ok(
         model.every((call) => !call.body.includes('QUOTED') && call.prompt.includes('中文')),
       )
-      assert.equal(api.length, 0)
+      assert.deepEqual(unexpected, [])
+      if (process.env.X_PREVIEW)
+        await page.locator('#post101').screenshot({ path: process.env.X_PREVIEW })
       const button = mark(101).getByRole('button')
       await button.click()
       assert.equal(await page.locator('#post101 [data-testid=tweetText]').innerText(), en)
@@ -176,10 +143,10 @@ test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
       assert.equal(await page.locator('#post101 [data-testid=tweetText]').isVisible(), false)
     },
   )
-  await t.test('no API key: partial coverage and dynamic arrival of part two', async () => {
+  await t.test('partial coverage and dynamic arrival of part two', async () => {
     await show(card(200, en) + card(201, '(2/2) unrelated reply', 'outsider'))
     await mark(200).getByText('仅部分内容').waitFor()
-    assert.equal(api.length, 0)
+    assert.deepEqual(unexpected, [])
     assert.equal(model.at(-1).body, en)
     await page
       .locator('#post200')
@@ -224,51 +191,49 @@ test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
       assert.equal(model.length, before + 1)
     },
   )
-  await t.test('X API includes only same-author replies with the correct parent', async () => {
-    await page.goto('about:blank')
-    await configure('x-only')
-    await show(card(500, en))
-    await mark(500).getByText(title).waitFor()
-    assert.equal(model.at(-1).body, en + '\n\n' + ending)
-    assert.equal(api.length, 2)
-    assert.equal(api[1].query, 'conversation_id:500 from:river is:reply')
-    assert.ok(api.every((call) => call.auth === 'Bearer x-only'))
-    assert.ok(model.every((call) => call.auth === 'Bearer model-only'))
-    if (process.env.X_PREVIEW)
-      await page.locator('#post500').screenshot({ path: process.env.X_PREVIEW })
-  })
-  await t.test('long-form expansion, original Show more control and cache', async () => {
-    const html = card(
-      600,
-      'The library…',
-      'book',
-      '<button data-testid="tweet-text-show-more-link">Show more</button>',
-    )
-    await show(html)
-    await mark(600).waitFor()
-    assert.equal(model.at(-1).body, expanded)
-    const n = api.length
-    await mark(600).getByRole('button').click()
-    assert.equal(await page.getByText('Show more').isVisible(), true)
-    await page.reload()
-    await mark(600).waitFor()
-    assert.equal(api.length, n)
-  })
   await t.test(
-    'API limit degrades gracefully and stale replies never overwrite reused cards',
+    'folded posts use only visible text and update when the user expands them',
     async () => {
-      await show(card(700, en))
-      await mark(700).getByText('仅部分内容').waitFor()
-      assert.ok(api.at(-1).path.endsWith('/700'))
-      await show(card(800, 'WAIT ' + zh))
-      await page.waitForTimeout(500)
-      await page.locator('#post800').evaluate((el) => {
-        el.querySelector('a').href = '/other/status/801'
-        el.querySelector('[data-testid=tweetText]').textContent = '新帖子'
-      })
-      await page.waitForTimeout(800)
-      assert.equal(await mark(800).count(), 0)
-      assert.equal(await page.getByText('新帖子').isVisible(), true)
+      const teaser = 'I spent all morning looking for my missing suitcase at the train station…'
+      await show(
+        card(
+          600,
+          teaser,
+          'book',
+          '<button data-testid="tweet-text-show-more-link">Show more</button>',
+        ),
+      )
+      await mark(600).getByText('仅部分内容').waitFor()
+      assert.equal(model.at(-1).body, teaser)
+      const n = model.length
+      await page.reload()
+      await mark(600).waitFor()
+      assert.equal(model.length, n)
+      await mark(600).getByRole('button').click()
+      const more = page.getByText('Show more')
+      assert.equal(await more.isVisible(), true)
+      await more.evaluate(
+        (el, full) => {
+          el.previousElementSibling.textContent = full
+          el.remove()
+        },
+        teaser + '\n' + expanded,
+      )
+      await mark(600).getByText('一句话').waitFor()
+      assert.ok(model.at(-1).body.includes(expanded))
+      assert.deepEqual(unexpected, [])
+      assert.ok(model.every((call) => call.auth === 'Bearer model-only'))
     },
   )
+  await t.test('stale replies never overwrite reused cards', async () => {
+    await show(card(800, 'WAIT ' + zh))
+    await page.waitForTimeout(500)
+    await page.locator('#post800').evaluate((el) => {
+      el.querySelector('a').href = '/other/status/801'
+      el.querySelector('[data-testid=tweetText]').textContent = '新帖子'
+    })
+    await page.waitForTimeout(800)
+    assert.equal(await mark(800).count(), 0)
+    assert.equal(await page.getByText('新帖子').isVisible(), true)
+  })
 })

@@ -48,10 +48,10 @@ for (const pattern of chrome.runtime
 }
 
 const form = document.querySelector('form')
-const { base, key, model, xToken, test, save } = form.elements
+const { base, key, model, test, save } = form.elements
 const output = document.querySelector('output')
 let { config } = await chrome.storage.local.get('config')
-for (const field of [base, key, model, xToken]) field.value = config?.[field.id] || ''
+for (const field of [base, key, model]) field.value = config?.[field.id] || ''
 // Never silently carry a saved secret over to a different provider.
 base.oninput = () => {
   if (!config?.key || key.value !== config.key) return
@@ -77,7 +77,6 @@ async function run(testing) {
     base: base.value.trim(),
     model: model.value.trim(),
     key: key.value.trim(),
-    xToken: xToken.value.trim().replace(/^Bearer\s+/i, ''),
     version: crypto.randomUUID(),
   }
   output.className = ''
@@ -85,12 +84,10 @@ async function run(testing) {
     if (!next.model) throw Error('请填写模型名称。')
     const url = endpoint(next.base)
     const pattern = url.protocol + '//' + url.hostname + '/*'
-    for (const el of [base, key, model, xToken, test, save]) el.disabled = true
+    for (const el of [base, key, model, test, save]) el.disabled = true
     output.value = testing ? '正在测试…' : '正在保存…'
-    const origins = [pattern]
-    if (!testing && next.xToken) origins.push('https://api.x.com/*')
-    if (!(await chrome.permissions.request({ origins })))
-      throw Error('请允许访问所配置的接口后重试。')
+    if (!(await chrome.permissions.request({ origins: [pattern] })))
+      throw Error('请允许访问模型接口后重试。')
     if (testing) {
       const sample = '市气象台预计，受冷空气影响，明天全市平均气温将下降12℃，最低气温预计为5℃。'
       const result = await generate(next, sample)
@@ -105,6 +102,6 @@ async function run(testing) {
     output.className = 'error'
     output.value = error instanceof TypeError ? '请检查接口地址、网络和服务状态。' : error.message
   } finally {
-    for (const el of [base, key, model, xToken, test, save]) el.disabled = false
+    for (const el of [base, key, model, test, save]) el.disabled = false
   }
 }
