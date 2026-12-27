@@ -73,4 +73,16 @@ npm test
 
 添加站点时，同步检查 [URL 白名单](extension/sites.js)、[页面提取逻辑](extension/content.js)和 [Manifest 权限](extension/manifest.json)，并补充测试。
 
+### 用本地百家号样本排查
+
+在未启用 TLDR 的窗口里打开公开文章，等正文显示后保存网页。把 HTML 放到本地 `samples/article.html`，无需附带资源文件夹。该目录已加入 Git 忽略列表。只使用不含私人信息的样本。
+
+```sh
+npm run test:article
+# 也可以指定其他路径
+npm run test:article -- "/path/to/article.html"
+```
+
+脚本在临时浏览器配置中拦截请求，移除页面脚本和外部资源，分别把 HTML 当作模拟列表链接的响应和直接打开的文章页。两个场景使用不同的测试 ID，避免缓存掩盖问题。输出提取的字符数和替换结果，不打印正文或调用真实模型。保存网页可能已经包含动态渲染的内容，所以测试通过不代表线上后台请求能拿到相同的 HTML。最后仍需在启用扩展的浏览器里核对实际标题、绿色标记和悬停依据。
+
 [MIT License](LICENSE)

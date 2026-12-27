@@ -3,7 +3,8 @@
   "version": "0.2.0",
   "description": "Rewrite Chinese news headlines from article text with your own model.",
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "test:article": "node tests/article-sample.js"
   },
   "repository": {
     "type": "git",
