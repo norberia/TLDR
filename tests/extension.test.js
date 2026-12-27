@@ -22,7 +22,12 @@ test(
       const result = { title, evidence }
       if (body.includes('无效证据')) result.evidence = '完全不存在于文章中的引文'
       res.writeHead(200, { 'content-type': 'application/json' })
-      res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(result) } }] }))
+      res.end(
+        JSON.stringify({
+          usage: { total_tokens: 1250 },
+          choices: [{ message: { content: JSON.stringify(result) } }],
+        }),
+      )
     })
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')
@@ -87,6 +92,9 @@ test(
       await page.setViewportSize({ width: 760, height: 1220 })
       await page.screenshot({ path: process.env.TLDR_PREVIEW, fullPage: true })
     }
+    assert.equal(await page.innerText('#tokens'), '0.000 M')
+    const usage = () =>
+      worker.evaluate(async () => (await chrome.storage.local.get('dailyUsage')).dailyUsage)
     await page.fill('#base', 'http://127.0.0.1:' + server.address().port + '/v1')
     await page.fill('#key', 'test-only')
     await page.fill('#model', 'fixture')
@@ -97,6 +105,8 @@ test(
         document.querySelector('.error'),
     )
     assert.match(await page.innerText('output'), /连接成功/)
+    await page.locator('#tokens').getByText('0.00125 M').waitFor()
+    assert.match(await page.getAttribute('#usage', 'title'), /1,250 Token/)
     await page.click('#save')
     await page.getByText(/已保存/).waitFor()
     await page.goto('https://news.sina.com.cn/')
@@ -164,6 +174,7 @@ test(
     assert.equal(await page.locator('a [data-tldr-mark]').count(), 0)
     assert.equal(await page.locator('h1 [data-tldr-mark]').count(), 1)
     assert.equal(calls.length, 6)
+    assert.equal((await usage()).tokens, 6 * 1250)
     await t.test('ten concurrent model calls, then queued titles and cached marks', async () => {
       const list = 'https://news.sina.com.cn/list/'
       const html = Array.from(
@@ -195,6 +206,7 @@ test(
         active--
         await route.fulfill({
           json: {
+            usage: { prompt_tokens: 900, completion_tokens: 100 },
             choices: [{ message: { content: JSON.stringify({ title, evidence }) } }],
           },
         })
@@ -218,6 +230,8 @@ test(
       await page.locator('[data-tldr-mark]').nth(19).waitFor()
       assert.equal(total, 20)
       assert.equal(await page.locator('[data-tldr-mark]').count(), 20)
+      assert.equal((await usage()).tokens, 6 * 1250 + 20 * 1000)
+      assert.equal((await usage()).reported, 26)
     })
     await t.test('a temporary provider error does not discard later scroll results', async () => {
       const list = 'https://news.sina.com.cn/scroll/'
@@ -287,6 +301,22 @@ test(
     )
     await page.goto(origin + '/options.html')
     await page.waitForFunction(() => document.querySelector('#model').value === 'fixture')
+    assert.equal(await page.innerText('#tokens'), '0.0275 M')
+    assert.equal(await page.innerText('#coverage'), '仅含已上报用量')
+    await worker.evaluate(async () => {
+      const { dailyUsage } = await chrome.storage.local.get('dailyUsage')
+      await chrome.storage.local.set({
+        dailyUsage: { ...dailyUsage, reported: 0, tokens: 0, missing: 1 },
+      })
+    })
+    await page.getByText('接口未返回用量').waitFor()
+    assert.equal(await page.innerText('#tokens'), '— M')
+    await worker.evaluate(() =>
+      chrome.storage.local.set({
+        dailyUsage: { day: '2000-1-1', tokens: 3000000, reported: 1, missing: 0 },
+      }),
+    )
+    await page.getByText('0.000 M').waitFor()
     await page.fill('#base', 'https://other.example/v1')
     assert.equal(await page.inputValue('#key'), '')
   },

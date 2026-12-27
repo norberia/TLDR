@@ -1,3 +1,5 @@
+import { recordUsage } from './usage.js'
+
 export function endpoint(base) {
   const url = new URL(base)
   if (
@@ -82,13 +84,17 @@ export async function generate(config, body, kind = 'news') {
       ],
     }),
   })
+  const data = await response.json().catch(() => null)
+  // Account before validation. A rejected summary can still consume tokens.
+  if (response.ok || data?.usage) {
+    await recordUsage(data?.usage).catch(() => console.warn('TLDR 无法记录本次 Token 用量'))
+  }
   if (!response.ok) {
     const error = Error('模型请求失败（HTTP ' + response.status + '）')
     error.status = response.status
     error.retryAfter = response.headers.get('Retry-After')
     throw error
   }
-  const data = await response.json()
   try {
     return validate(data.choices[0].message.content, body)
   } catch {

@@ -110,7 +110,12 @@ test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
     if (body.includes(expanded))
       result = { title: '图书馆下周起每周五晚开放。', evidence: expanded }
     if (body.includes('WAIT')) await new Promise((resolve) => setTimeout(resolve, 500))
-    await route.fulfill({ json: { choices: [{ message: { content: JSON.stringify(result) } }] } })
+    await route.fulfill({
+      json: {
+        usage: { total_tokens: 500 },
+        choices: [{ message: { content: JSON.stringify(result) } }],
+      },
+    })
   })
   await t.test(
     'Chinese hook, visible English thread, quote exclusion, reversible summary',
@@ -128,6 +133,12 @@ test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
       assert.equal(await mark(102).count(), 0)
       assert.equal(await mark(103).count(), 0)
       assert.equal(model.length, 2)
+      assert.equal(
+        await worker.evaluate(
+          async () => (await chrome.storage.local.get('dailyUsage')).dailyUsage.tokens,
+        ),
+        1000,
+      )
       assert.ok(model.some((call) => call.body === en + '\n\n' + ending))
       assert.ok(
         model.every((call) => !call.body.includes('QUOTED') && call.prompt.includes('中文')),

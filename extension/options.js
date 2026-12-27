@@ -1,5 +1,47 @@
 import { endpoint, generate } from './model.js'
 
+import { today, formatMillions } from './usage.js'
+
+const usage = document.querySelector('#usage')
+const tokens = document.querySelector('#tokens')
+const coverage = document.querySelector('#coverage')
+let savedUsage
+function renderUsage() {
+  const { tokens: total, reported, missing } = today(savedUsage)
+  const unknown = missing > 0 && reported === 0
+  tokens.textContent = unknown ? '— M' : formatMillions(total)
+  coverage.hidden = !missing
+  coverage.textContent = !missing ? '' : unknown ? '接口未返回用量' : '仅含已上报用量'
+  usage.title = [
+    '1 M = 1,000,000 Token，按本机日期统计',
+    unknown ? '用量未知' : '输入与输出合计 ' + total.toLocaleString('en-US') + ' Token',
+    missing ? missing + ' 次响应未提供用量' : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
+  usage.setAttribute('aria-label', '今日 Token 用量。' + usage.title)
+}
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.dailyUsage) return
+  savedUsage = changes.dailyUsage.newValue
+  renderUsage()
+})
+savedUsage = (await chrome.storage.local.get('dailyUsage')).dailyUsage
+renderUsage()
+document.addEventListener('visibilitychange', renderUsage)
+function scheduleMidnight() {
+  const next = new Date()
+  next.setHours(24, 0, 0, 0)
+  setTimeout(
+    () => {
+      renderUsage()
+      scheduleMidnight()
+    },
+    Math.max(1, next.getTime() - Date.now()),
+  )
+}
+scheduleMidnight()
+
 // Derive links from the pages where TLDR actually runs. Provider and
 // article-fetch permissions are deliberately excluded.
 const names = new Map([
