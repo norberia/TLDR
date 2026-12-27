@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>TLDR · 模型设置</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <strong><img src="icon48.png" width="34" height="34" alt="" /> TLDR</strong>新闻直说
+      </header>
+      <h1>让标题把事情说清楚。</h1>
+      <p>
+        接入你的模型，TLDR
+        会在你浏览新浪、搜狐和网易新闻时，根据正文重写看得见的标题。悬停即可查看原标题和依据。
+      </p>
+      <form>
+        <label for="base">接口地址 <small>OpenAI 兼容</small></label>
+        <input
+          id="base"
+          type="url"
+          required
+          placeholder="https://api.openai.com/v1"
+          spellcheck="false"
+        />
+        <label for="key">API Key <small>本地模型可留空</small></label>
+        <input id="key" type="password" autocomplete="off" placeholder="sk-…" spellcheck="false" />
+        <label for="model">模型名称</label>
+        <input id="model" required placeholder="填写服务商提供的模型 ID" spellcheck="false" />
+        <div><button id="test" type="button">测试连接</button><button id="save">保存</button></div>
+        <output role="status" aria-live="polite"></output>
+      </form>
+      <p class="note">
+        密钥仅保存在此浏览器的扩展存储中。正文会发送到你指定的接口，可能产生费用。测试只发送一段示例新闻。
+      </p>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

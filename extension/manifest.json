@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "TLDR · 新闻直说",
+  "description": "只读进入视野的新闻，依据正文把标题说清楚。使用你自己的模型。",
+  "version": "0.1.0",
+  "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" },
+  "minimum_chrome_version": "120",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://news.sina.com.cn/*",
+    "https://finance.sina.com.cn/*",
+    "https://tech.sina.com.cn/*",
+    "https://sports.sina.com.cn/*",
+    "https://ent.sina.com.cn/*",
+    "https://mil.sina.com.cn/*",
+    "https://edu.sina.com.cn/*",
+    "https://k.sina.com.cn/*",
+    "https://cj.sina.com.cn/*",
+    "https://auto.sina.com.cn/*",
+    "https://travel.sina.com.cn/*",
+    "https://health.sina.com.cn/*",
+    "https://www.sohu.com/*",
+    "https://www.163.com/*"
+  ],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "background": { "service_worker": "worker.js", "type": "module" },
+  "action": { "default_title": "TLDR 模型设置" },
+  "options_page": "options.html",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.sina.com.cn/*",
+        "https://news.sina.com.cn/*",
+        "https://www.sohu.com/*",
+        "https://news.sohu.com/*",
+        "https://www.163.com/*",
+        "https://news.163.com/*"
+      ],
+      "js": ["sites.js", "content.js"]
+    }
+  ]
+}

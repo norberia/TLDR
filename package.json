@@ -1,0 +1,24 @@
+{
+  "name": "tldr",
+  "version": "0.1.0",
+  "description": "Rewrite Chinese news headlines from article text with your own model.",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/norberia/TLDR.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/norberia/TLDR/issues"
+  },
+  "homepage": "https://github.com/norberia/TLDR#readme",
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  },
+  "private": true
+}

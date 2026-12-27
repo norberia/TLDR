@@ -1,0 +1,151 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+import { join } from 'node:path'
+import { cp, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+
+test(
+  'MV3: settings, lazy news links, grounded titles, cache and fallback',
+  { timeout: 45000 },
+  async (t) => {
+    const calls = []
+    const evidence = '市气象台预计，受冷空气影响，明天全市平均气温将下降12℃，最低气温预计为5℃。'
+    const title = '市气象台预计明天全市平均气温下降12℃'
+    const server = createServer(async (req, res) => {
+      let body = ''
+      for await (const chunk of req) body += chunk
+      calls.push({ url: req.url, auth: req.headers.authorization, data: JSON.parse(body) })
+      const result = { title, evidence }
+      if (body.includes('无效证据')) result.evidence = '完全不存在于文章中的引文'
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(result) } }] }))
+    })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    t.after(() => server.close())
+    // Pre-grant only the test server in a disposable copy. Headless Chrome
+    // cannot interact with the optional site permission prompt.
+    const dir = await mkdtemp(join(tmpdir(), 'tldr-'))
+    await cp('extension', dir, { recursive: true })
+    const manifest = JSON.parse(await readFile(join(dir, 'manifest.json')))
+    manifest.host_permissions.push('http://127.0.0.1/*')
+    await writeFile(join(dir, 'manifest.json'), JSON.stringify(manifest))
+    const context = await chromium.launchPersistentContext('', {
+      channel: 'chromium',
+    executablePath: process.env.TLDR_BROWSER,
+      headless: true,
+      args: ['--disable-extensions-except=' + dir, '--load-extension=' + dir],
+    })
+    t.after(async () => {
+      await context.close()
+      await rm(dir, { recursive: true })
+    })
+    const worker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'))
+    const origin = 'chrome-extension://' + new URL(worker.url()).host
+    const page = await context.newPage()
+    page.setDefaultTimeout(6000)
+    page.on('pageerror', (e) => console.error(e))
+    const hits = []
+    const article = 'https://news.sina.com.cn/c/2026-01-01/doc-test001.shtml'
+    const original = '明天突然减12℃，发生了什么？'
+    await context.route('https://**/*', async (route) => {
+      const url = route.request().url()
+      if (url === 'https://news.sina.com.cn/')
+        return route.fulfill({
+          contentType: 'text/html; charset=utf-8',
+          body: `<a id="one" href="${article}?tracking=x"><strong>${original}</strong></a>
+      <a id="duplicate" href="${article}">${original}</a>
+      <a href="/news/">一个普通的新闻分类</a>
+      <div style="height:2500px"></div>
+      <a id="two" href="https://www.sohu.com/a/222_789">${original}</a>`,
+        })
+      if (url.endsWith('/doc-direct.shtml'))
+        return route.fulfill({
+          contentType: 'text/html; charset=utf-8',
+          body: `<h1 class="main-title">${original}</h1><div id="article"><p>${evidence}</p>
+        <p>请及时关注气象台发布的信息，外出注意天气变化并做好准备。</p></div>`,
+        })
+      if (url.endsWith('/doc-blocked.shtml')) return route.fulfill({ status: 403 })
+      hits.push(url)
+      const tag = url.includes('sohu')
+        ? 'id="mp-editor"'
+        : url.includes('163.com')
+          ? 'class="post_body"'
+          : 'id="article"'
+      const suffix = url.includes('invalid') ? '无效证据' : ''
+      await route.fulfill({
+        contentType: 'text/html; charset=utf-8',
+        body: `<div ${tag}><h1>标题不应发送</h1><p>${evidence}</p><p>这是用于离线测试的模拟天气新闻，后续气温还可能继续变化，请关注预报。${suffix}</p><script>throw Error("never")</script></div>`,
+      })
+    })
+    await page.goto(origin + '/options.html')
+    if (process.env.TLDR_PREVIEW) {
+      await page.setViewportSize({ width: 760, height: 820 })
+      await page.screenshot({ path: process.env.TLDR_PREVIEW })
+    }
+    await page.fill('#base', 'http://127.0.0.1:' + server.address().port + '/v1')
+    await page.fill('#key', 'test-only')
+    await page.fill('#model', 'fixture')
+    await page.click('#test')
+    await page.waitForFunction(
+      () =>
+        document.querySelector('output').textContent.includes('成功') ||
+        document.querySelector('.error'),
+    )
+    assert.match(await page.innerText('output'), /连接成功/)
+    await page.click('#save')
+    await page.getByText(/已保存/).waitFor()
+    await page.goto('https://news.sina.com.cn/')
+    await page.waitForTimeout(100)
+    assert.equal(hits.length, 0)
+    await page.locator('#one strong').getByText(title).waitFor()
+    assert.equal(await page.innerText('#duplicate'), title)
+    assert.ok((await page.getAttribute('#one', 'title')).includes(original))
+    assert.deepEqual(hits, [article])
+    assert.equal(calls.length, 2)
+    assert.equal(calls[1].auth, 'Bearer test-only')
+    assert.equal(calls[1].url, '/v1/chat/completions')
+    assert.equal(calls[1].data.model, 'fixture')
+    assert.ok(!calls[1].data.messages[1].content.includes('标题不应发送'))
+    await page.reload()
+    await page.locator('#one strong').getByText(title).waitFor()
+    assert.equal(hits.length, 1)
+    await page.locator('#two').scrollIntoViewIfNeeded()
+    await page.locator('#two').getByText(title).waitFor()
+    assert.equal(hits.length, 2)
+    await page.evaluate((original) => {
+      const a = document.createElement('a')
+      a.href = 'https://www.163.com/news/article/ABC123.html'
+      a.id = 'added'
+      a.textContent = original
+      document.body.append(a)
+    }, original)
+    await page.locator('#added').getByText(title).waitFor()
+    await page
+      .locator('#added')
+      .evaluate((a) => (a.href = 'https://www.163.com/news/article/invalid.html'))
+    await page.waitForTimeout(850)
+    assert.equal(calls.length, 5)
+    assert.equal(await page.innerText('#added'), original)
+    await page.goto('https://news.sina.com.cn/c/doc-direct.shtml')
+    await page.locator('h1').getByText(title).waitFor()
+    assert.equal(calls.length, 6)
+    assert.equal(hits.length, 4)
+    await page.evaluate((original) => {
+      const a = document.createElement('a')
+      a.href = '/c/doc-blocked.shtml'
+      a.textContent = original
+      document.body.append(a)
+    }, original)
+    await page.waitForTimeout(700)
+    assert.equal(await page.innerText('a'), original)
+    assert.equal(calls.length, 6)
+    await page.goto(origin + '/options.html')
+    await page.waitForFunction(() => document.querySelector('#model').value === 'fixture')
+    await page.fill('#base', 'https://other.example/v1')
+    assert.equal(await page.inputValue('#key'), '')
+  },
+)
