@@ -1,0 +1,231 @@
+{
+  "name": {
+    "message": "TLDR · News in Brief"
+  },
+  "description": {
+    "message": "Use your own model to rewrite news headlines and summarize Chinese and English X posts in Chinese."
+  },
+  "title": {
+    "message": "TLDR · Sites and model settings"
+  },
+  "brand": {
+    "message": "News in Brief"
+  },
+  "today": {
+    "message": "Tokens today"
+  },
+  "sites": {
+    "message": "Supported sites"
+  },
+  "intro": {
+    "message": "TLDR rewrites headlines and summarizes long posts and threads on X in Chinese. Select “Original” to see the post again."
+  },
+  "settings": {
+    "message": "Model settings"
+  },
+  "endpoint": {
+    "message": "API base URL"
+  },
+  "compatible": {
+    "message": "OpenAI compatible"
+  },
+  "key": {
+    "message": "API key"
+  },
+  "optional": {
+    "message": "Optional for local models"
+  },
+  "model": {
+    "message": "Model name"
+  },
+  "modelHint": {
+    "message": "Enter your provider’s model ID"
+  },
+  "test": {
+    "message": "Test connection"
+  },
+  "save": {
+    "message": "Save"
+  },
+  "privacy": {
+    "message": "Your key stays in this browser’s extension storage. Articles and eligible X posts go to your model provider, which may charge for requests. The connection test sends only a sample article."
+  },
+  "noUsage": {
+    "message": "Usage not reported"
+  },
+  "partialUsage": {
+    "message": "Reported usage only"
+  },
+  "unit": {
+    "message": "1 M = 1,000,000 tokens. Resets at local midnight."
+  },
+  "unknown": {
+    "message": "Usage unknown"
+  },
+  "total": {
+    "message": "Input and output combined: $arg1$ tokens",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "missing": {
+    "message": "Responses without usage data: $arg1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "sina": {
+    "message": "Sina"
+  },
+  "sohu": {
+    "message": "Sohu"
+  },
+  "netease": {
+    "message": "NetEase"
+  },
+  "twitter": {
+    "message": "X (Twitter)"
+  },
+  "toutiao": {
+    "message": "Toutiao"
+  },
+  "baidu": {
+    "message": "Baidu News"
+  },
+  "baijia": {
+    "message": "Baijiahao"
+  },
+  "public": {
+    "message": "Public articles"
+  },
+  "home": {
+    "message": "Home"
+  },
+  "news": {
+    "message": "News"
+  },
+  "open": {
+    "message": "$arg1$ $arg2$ (opens in a new tab)",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "required": {
+    "message": "Enter a model name."
+  },
+  "testing": {
+    "message": "Testing…"
+  },
+  "saving": {
+    "message": "Saving…"
+  },
+  "denied": {
+    "message": "Allow access to the model endpoint and try again."
+  },
+  "invalidResult": {
+    "message": "Connected, but the model did not return a verifiable headline."
+  },
+  "connected": {
+    "message": "Connected · $arg1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "saved": {
+    "message": "Saved. TLDR will run automatically on supported sites."
+  },
+  "network": {
+    "message": "Check the API URL, network and service status."
+  },
+  "invalidUrl": {
+    "message": "Use HTTPS or local HTTP without credentials or query parameters."
+  },
+  "httpError": {
+    "message": "Model request failed (HTTP $arg1$).",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "recordError": {
+    "message": "TLDR could not record token usage."
+  },
+  "rewritten": {
+    "message": "Rewritten by TLDR"
+  },
+  "headline": {
+    "message": "TLDR · Original headline: $arg1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "source": {
+    "message": "Source excerpt: $arg1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "partCount": {
+    "message": "$arg1$ posts read · May be incomplete",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "partial": {
+    "message": "Partial summary"
+  },
+  "thread": {
+    "message": "Thread · $arg1$ posts",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "summary": {
+    "message": "Summary"
+  },
+  "collapse": {
+    "message": "Hide original"
+  },
+  "original": {
+    "message": "Original"
+  },
+  "partialSource": {
+    "message": "TLDR · Partial summary · Source excerpt: $arg1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "postSource": {
+    "message": "TLDR · Source excerpt: $arg1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "language": {
+    "message": "en"
+  }
+}

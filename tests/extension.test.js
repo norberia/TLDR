@@ -101,14 +101,14 @@ test(
     await page.click('#test')
     await page.waitForFunction(
       () =>
-        document.querySelector('output').textContent.includes('成功') ||
+        document.querySelector('output').textContent.includes(' · ') ||
         document.querySelector('.error'),
     )
-    assert.match(await page.innerText('output'), /连接成功/)
+    assert.match(await page.innerText('output'), /连接成功|連線成功|Connected/)
     await page.locator('#tokens').getByText('0.00125 M').waitFor()
-    assert.match(await page.getAttribute('#usage', 'title'), /1,250 Token/)
+    assert.match(await page.getAttribute('#usage', 'title'), /1,250 (?:tokens|Token)/)
     await page.click('#save')
-    await page.getByText(/已保存/).waitFor()
+    await page.getByText(/已保存|已儲存|Saved/).waitFor()
     await page.goto('https://news.sina.com.cn/')
     await page.waitForTimeout(100)
     assert.equal(hits.length, 0)
@@ -131,7 +131,10 @@ test(
     assert.equal(await page.locator('[data-tldr-mark]').count(), 2)
     assert.equal(await page.locator('#one strong [data-tldr-mark]').count(), 1)
     assert.equal(await page.getAttribute('#one', 'href'), article + '?tracking=x')
-    assert.ok((await page.getAttribute('#one', 'title')).includes(original))
+    const tooltip = await page.getAttribute('#one', 'title')
+    assert.ok(tooltip.includes(original))
+    assert.match(tooltip, /原标题|原標題|Original headline/)
+    assert.match(tooltip, /正文依据|內文依據|Source excerpt/)
     assert.deepEqual(hits, [article])
     assert.equal(calls.length, 2)
     assert.equal(calls[1].auth, 'Bearer test-only')
@@ -302,14 +305,17 @@ test(
     await page.goto(origin + '/options.html')
     await page.waitForFunction(() => document.querySelector('#model').value === 'fixture')
     assert.equal(await page.innerText('#tokens'), '0.0275 M')
-    assert.equal(await page.innerText('#coverage'), '仅含已上报用量')
+    assert.match(
+      await page.innerText('#coverage'),
+      /仅含已上报用量|僅含已回報用量|Reported usage only/,
+    )
     await worker.evaluate(async () => {
       const { dailyUsage } = await chrome.storage.local.get('dailyUsage')
       await chrome.storage.local.set({
         dailyUsage: { ...dailyUsage, reported: 0, tokens: 0, missing: 1 },
       })
     })
-    await page.getByText('接口未返回用量').waitFor()
+    await page.getByText(/接口未返回用量|未收到用量資料|Usage not reported/).waitFor()
     assert.equal(await page.innerText('#tokens'), '— M')
     await worker.evaluate(() =>
       chrome.storage.local.set({

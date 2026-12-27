@@ -10,7 +10,7 @@ export function endpoint(base) {
     url.username ||
     url.password
   ) {
-    throw Error('请使用 HTTPS 或本机 HTTP 地址，不含密码和查询参数。')
+    throw Error(globalThis.chrome?.i18n?.getMessage('invalidUrl') || 'Invalid model URL')
   }
   url.pathname =
     url.pathname.replace(/\/+$/, '').replace(/\/chat\/completions$/, '') + '/chat/completions'
@@ -87,10 +87,10 @@ export async function generate(config, body, kind = 'news') {
   const data = await response.json().catch(() => null)
   // Account before validation. A rejected summary can still consume tokens.
   if (response.ok || data?.usage) {
-    await recordUsage(data?.usage).catch(() => console.warn('TLDR 无法记录本次 Token 用量'))
+    await recordUsage(data?.usage).catch(() => console.warn(chrome.i18n.getMessage('recordError')))
   }
   if (!response.ok) {
-    const error = Error('模型请求失败（HTTP ' + response.status + '）')
+    const error = Error(chrome.i18n.getMessage('httpError', String(response.status)))
     error.status = response.status
     error.retryAfter = response.headers.get('Retry-After')
     throw error

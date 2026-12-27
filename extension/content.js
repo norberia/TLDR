@@ -241,7 +241,7 @@ function drain() {
         item.rendered = item.original.replace(item.original.trim(), () => result.title)
         item.node.data = item.rendered
         item.mark = markTitle(item.node)
-        link.title = 'TLDR · 原标题：' + item.original.trim() + '\n正文依据：' + result.evidence
+        link.title = msg('headline', item.original.trim()) + '\n' + msg('source', result.evidence)
       })
       .catch(() => {})
       .finally(() => {

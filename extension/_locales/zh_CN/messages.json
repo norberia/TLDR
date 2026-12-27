@@ -1,0 +1,231 @@
+{
+  "name": {
+    "message": "TLDR · 新闻直说"
+  },
+  "description": {
+    "message": "用自己的模型读正文、改写新闻标题，把 X 上的中英文长帖和串帖总结成一句话。"
+  },
+  "title": {
+    "message": "TLDR · 支持的站点与模型设置"
+  },
+  "brand": {
+    "message": "新闻直说"
+  },
+  "today": {
+    "message": "今日 Token"
+  },
+  "sites": {
+    "message": "支持的站点"
+  },
+  "intro": {
+    "message": "配置模型后，TLDR 会改写新闻标题，也会把 X 上的中英文长帖和串帖总结成一句中文。点「原文」可还原帖子。"
+  },
+  "settings": {
+    "message": "模型设置"
+  },
+  "endpoint": {
+    "message": "接口地址"
+  },
+  "compatible": {
+    "message": "OpenAI 兼容"
+  },
+  "key": {
+    "message": "API Key"
+  },
+  "optional": {
+    "message": "本地模型可留空"
+  },
+  "model": {
+    "message": "模型名称"
+  },
+  "modelHint": {
+    "message": "填写服务商提供的模型 ID"
+  },
+  "test": {
+    "message": "测试连接"
+  },
+  "save": {
+    "message": "保存"
+  },
+  "privacy": {
+    "message": "密钥仅保存在此浏览器的扩展存储中。新闻正文和符合条件的 X 帖子会发送到你指定的模型接口，可能产生费用。测试只发送一段示例新闻。"
+  },
+  "noUsage": {
+    "message": "接口未返回用量"
+  },
+  "partialUsage": {
+    "message": "仅含已上报用量"
+  },
+  "unit": {
+    "message": "1 M = 1,000,000 Token，按本机日期统计"
+  },
+  "unknown": {
+    "message": "用量未知"
+  },
+  "total": {
+    "message": "输入与输出合计 $arg1$ Token",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "missing": {
+    "message": "$arg1$ 次响应未提供用量",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "sina": {
+    "message": "新浪"
+  },
+  "sohu": {
+    "message": "搜狐"
+  },
+  "netease": {
+    "message": "网易"
+  },
+  "twitter": {
+    "message": "X（Twitter）"
+  },
+  "toutiao": {
+    "message": "今日头条"
+  },
+  "baidu": {
+    "message": "百度新闻"
+  },
+  "baijia": {
+    "message": "百家号"
+  },
+  "public": {
+    "message": "公开文章页"
+  },
+  "home": {
+    "message": "首页"
+  },
+  "news": {
+    "message": "新闻"
+  },
+  "open": {
+    "message": "$arg1$$arg2$（新标签页打开）",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "required": {
+    "message": "请填写模型名称。"
+  },
+  "testing": {
+    "message": "正在测试…"
+  },
+  "saving": {
+    "message": "正在保存…"
+  },
+  "denied": {
+    "message": "请允许访问模型接口后重试。"
+  },
+  "invalidResult": {
+    "message": "连接成功，但模型未返回可核验的标题。"
+  },
+  "connected": {
+    "message": "连接成功 · $arg1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "saved": {
+    "message": "已保存，浏览支持的站点时会自动生效。"
+  },
+  "network": {
+    "message": "请检查接口地址、网络和服务状态。"
+  },
+  "invalidUrl": {
+    "message": "请使用 HTTPS 或本机 HTTP 地址，不含密码和查询参数。"
+  },
+  "httpError": {
+    "message": "模型请求失败（HTTP $arg1$）",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "recordError": {
+    "message": "TLDR 无法记录本次 Token 用量"
+  },
+  "rewritten": {
+    "message": "TLDR 已改写"
+  },
+  "headline": {
+    "message": "TLDR · 原标题：$arg1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "source": {
+    "message": "正文依据：$arg1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "partCount": {
+    "message": "已读 $arg1$ 条 · 可能不全",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "partial": {
+    "message": "仅部分内容"
+  },
+  "thread": {
+    "message": "串帖 · $arg1$ 条",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "summary": {
+    "message": "一句话"
+  },
+  "collapse": {
+    "message": "收起原文"
+  },
+  "original": {
+    "message": "原文"
+  },
+  "partialSource": {
+    "message": "TLDR · 未读全，原文依据：$arg1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "postSource": {
+    "message": "TLDR · 原文依据：$arg1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "language": {
+    "message": "zh-CN"
+  }
+}

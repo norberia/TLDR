@@ -197,3 +197,31 @@ output.error:not(:empty) {
     gap: 6px;
   }
 }
+@media (max-width: 480px) {
+  header [data-msg='brand'] {
+    display: none;
+  }
+  #sites small {
+    display: block;
+    margin-left: 0;
+  }
+  #sites li {
+    gap: 10px;
+  }
+  #sites a {
+    white-space: nowrap;
+  }
+  label {
+    flex-wrap: wrap;
+    gap: 0 6px;
+  }
+  form {
+    padding: 16px;
+  }
+  form div {
+    flex-wrap: wrap;
+  }
+  button {
+    flex: 1 0 auto;
+  }
+}

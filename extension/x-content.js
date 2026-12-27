@@ -92,11 +92,11 @@ function display(item, result) {
   label.style.cssText = 'font-size:12px;opacity:.78;margin-inline-end:8px'
   label.textContent = result.partial
     ? result.count > 1
-      ? '已读 ' + result.count + ' 条 · 可能不全'
-      : '仅部分内容'
+      ? msg('partCount', String(result.count))
+      : msg('partial')
     : result.count > 1
-      ? '串帖 · ' + result.count + ' 条'
-      : '一句话'
+      ? msg('thread', String(result.count))
+      : msg('summary')
   const toggle = document.createElement('button')
   toggle.type = 'button'
   toggle.style.cssText =
@@ -119,12 +119,10 @@ function display(item, result) {
     else originals.forEach((el) => el.style.setProperty('display', 'none', 'important'))
     text.hidden = open
     icon.style.setProperty('display', open ? 'none' : 'inline-block', 'important')
-    toggle.textContent = open ? '收起原文' : '原文'
+    toggle.textContent = open ? msg('collapse') : msg('original')
     toggle.setAttribute('aria-label', toggle.textContent)
     toggle.setAttribute('aria-expanded', String(open))
-    bar.title = open
-      ? ''
-      : 'TLDR · ' + (result.partial ? '未读全，' : '') + '原文依据：' + result.evidence
+    bar.title = open ? '' : msg(result.partial ? 'partialSource' : 'postSource', result.evidence)
   }
   toggle.addEventListener('click', (e) => {
     e.preventDefault()

@@ -80,6 +80,8 @@ TLDR 读取正文时，网站仍可能记下一次访问。我们关心的是，
 
 ## 快速安装
 
+TLDR 的界面跟随浏览器菜单语言，支持中文（简体、繁体）和英文，其他语言默认显示英文。新闻标题和 X 摘要目前统一用中文生成，引用依据保留原文语言。[查看英文设置页](docs/settings-en.png)
+
 无需编译。准备好一个支持 OpenAI Chat Completions 的模型服务即可。
 
 1. [下载源码 ZIP](https://github.com/norberia/TLDR/archive/refs/heads/main.zip) 并解压，或用 GitHub Desktop 克隆本仓库。

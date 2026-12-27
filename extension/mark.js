@@ -1,10 +1,12 @@
+const msg = chrome.i18n.getMessage
+
 // An inline mark keeps even truncated titles identifiable. It contains no
 // text, so selecting the headline still copies only the actual headline.
 function markTitle(node) {
   const mark = document.createElement('span')
   mark.setAttribute('data-tldr-mark', '')
   mark.setAttribute('role', 'img')
-  mark.setAttribute('aria-label', 'TLDR 已改写')
+  mark.setAttribute('aria-label', msg('rewritten'))
   // Same path as icon.svg. The shadow root isolates the mark from news-site SVG styles.
   const ns = 'http://www.w3.org/2000/svg'
   const svg = document.createElementNS(ns, 'svg')

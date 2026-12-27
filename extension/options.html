@@ -1,32 +1,32 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>TLDR · 支持的站点与模型设置</title>
+    <title data-msg="title">TLDR</title>
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
     <main>
       <header>
-        <strong><img src="icon.svg" width="34" height="34" alt="" /> TLDR</strong>新闻直说
+        <strong><img src="icon.svg" width="34" height="34" alt="" /> TLDR</strong
+        ><span data-msg="brand"></span>
         <div id="usage" aria-live="polite" aria-atomic="true" tabindex="0">
-          <span>今日 Token</span>
+          <span data-msg="today"></span>
           <b id="tokens">—</b>
           <small id="coverage" hidden></small>
         </div>
       </header>
       <nav aria-labelledby="sites-title">
-        <h1 id="sites-title">支持的站点</h1>
+        <h1 id="sites-title" data-msg="sites"></h1>
         <ul id="sites"></ul>
-        <p class="note">
-          配置模型后，TLDR 会改写新闻标题，也会把 X
-          上的中英文长帖和串帖总结成一句中文。点「原文」可还原帖子。
-        </p>
+        <p class="note" data-msg="intro"></p>
       </nav>
-      <h2 id="settings-title">模型设置</h2>
+      <h2 id="settings-title" data-msg="settings"></h2>
       <form aria-labelledby="settings-title">
-        <label for="base">接口地址 <small>OpenAI 兼容</small></label>
+        <label for="base"
+          ><span data-msg="endpoint"></span><small data-msg="compatible"></small
+        ></label>
         <input
           id="base"
           type="url"
@@ -34,17 +34,17 @@
           placeholder="https://api.openai.com/v1"
           spellcheck="false"
         />
-        <label for="key">API Key <small>本地模型可留空</small></label>
+        <label for="key"><span data-msg="key"></span><small data-msg="optional"></small></label>
         <input id="key" type="password" autocomplete="off" placeholder="sk-…" spellcheck="false" />
-        <label for="model">模型名称</label>
-        <input id="model" required placeholder="填写服务商提供的模型 ID" spellcheck="false" />
-        <div><button id="test" type="button">测试连接</button><button id="save">保存</button></div>
+        <label for="model" data-msg="model"></label>
+        <input id="model" required data-placeholder="modelHint" spellcheck="false" />
+        <div>
+          <button id="test" type="button" data-msg="test"></button
+          ><button id="save" data-msg="save"></button>
+        </div>
         <output role="status" aria-live="polite"></output>
       </form>
-      <p class="note">
-        密钥仅保存在此浏览器的扩展存储中。新闻正文和符合条件的 X
-        帖子会发送到你指定的模型接口，可能产生费用。测试只发送一段示例新闻。
-      </p>
+      <p class="note" data-msg="privacy"></p>
     </main>
     <script type="module" src="options.js"></script>
   </body>

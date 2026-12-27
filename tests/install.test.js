@@ -22,6 +22,19 @@ test(
     await page.goto(origin + '/options.html')
     assert.equal(await page.locator('input').count(), 3)
     assert.equal(await page.inputValue('#key'), '')
+    const locale = await page.evaluate(() => chrome.i18n.getUILanguage())
+    const lang = locale.startsWith('zh') ? locale : 'en'
+    const messages = await page.evaluate(() => ({
+      lang: document.documentElement.lang,
+      title: document.title,
+      name: chrome.runtime.getManifest().name,
+      save: document.querySelector('#save').textContent,
+      usage: document.querySelector('#usage').title,
+    }))
+    assert.equal(messages.lang, lang)
+    assert.equal(messages.save, lang === 'en' ? 'Save' : lang === 'zh-TW' ? '儲存' : '保存')
+    assert.ok(messages.name.startsWith('TLDR') && messages.title.startsWith('TLDR'))
+    assert.match(messages.usage, /1,000,000/)
     const requests = []
     await context.route('**/*', (route) => {
       requests.push(route.request().url())
@@ -31,7 +44,7 @@ test(
       })
     })
     await t.test('site list exposes all supported entrances and keeps settings open', async () => {
-      const nav = page.getByRole('navigation', { name: '支持的站点' })
+      const nav = page.getByRole('navigation', { name: /支持的站点|支援的網站|Supported sites/ })
       assert.equal(await nav.getByRole('listitem').count(), 7)
       const links = await nav.getByRole('link').evaluateAll((nodes) => nodes.map((a) => a.href))
       assert.deepEqual(links.sort(), [
@@ -45,18 +58,18 @@ test(
         'https://www.toutiao.com/',
         'https://x.com/',
       ])
-      assert.equal(await nav.getByText('公开文章页').count(), 1)
-      assert.equal(await nav.getByRole('link', { name: /百家号/ }).count(), 0)
+      assert.equal(await nav.getByText(/公开文章页|公開文章頁|Public articles/).count(), 1)
+      assert.equal(await nav.getByRole('link', { name: /百家号|百家號|Baijiahao/ }).count(), 0)
       await page.setViewportSize({ width: 320, height: 560 })
       assert.ok(
         await page.evaluate(
           () =>
             document.documentElement.scrollWidth <= innerWidth &&
-            document.querySelector('nav').getBoundingClientRect().bottom <= innerHeight,
+            document.querySelector('#sites').getBoundingClientRect().bottom <= innerHeight,
         ),
       )
       const opened = context.waitForEvent('page')
-      await nav.getByRole('link', { name: /新浪新闻/ }).click()
+      await nav.getByRole('link', { name: /新浪新闻|新浪新聞|Sina News/ }).click()
       const news = await opened
       await news.waitForLoadState()
       assert.equal(news.url(), 'https://news.sina.com.cn/')

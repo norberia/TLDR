@@ -1,6 +1,11 @@
 import { endpoint, generate } from './model.js'
-
 import { today, formatMillions } from './usage.js'
+
+const msg = chrome.i18n.getMessage
+document.documentElement.lang = msg('language')
+for (const el of document.querySelectorAll('[data-msg]')) el.textContent = msg(el.dataset.msg)
+for (const el of document.querySelectorAll('[data-placeholder]'))
+  el.placeholder = msg(el.dataset.placeholder)
 
 const usage = document.querySelector('#usage')
 const tokens = document.querySelector('#tokens')
@@ -11,15 +16,15 @@ function renderUsage() {
   const unknown = missing > 0 && reported === 0
   tokens.textContent = unknown ? '— M' : formatMillions(total)
   coverage.hidden = !missing
-  coverage.textContent = !missing ? '' : unknown ? '接口未返回用量' : '仅含已上报用量'
+  coverage.textContent = !missing ? '' : unknown ? msg('noUsage') : msg('partialUsage')
   usage.title = [
-    '1 M = 1,000,000 Token，按本机日期统计',
-    unknown ? '用量未知' : '输入与输出合计 ' + total.toLocaleString('en-US') + ' Token',
-    missing ? missing + ' 次响应未提供用量' : '',
+    msg('unit'),
+    unknown ? msg('unknown') : msg('total', total.toLocaleString('en-US')),
+    missing ? msg('missing', String(missing)) : '',
   ]
     .filter(Boolean)
     .join('\n')
-  usage.setAttribute('aria-label', '今日 Token 用量。' + usage.title)
+  usage.setAttribute('aria-label', msg('today') + ' · ' + usage.title)
 }
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local' || !changes.dailyUsage) return
@@ -45,13 +50,13 @@ scheduleMidnight()
 // Derive links from the pages where TLDR actually runs. Provider and
 // article-fetch permissions are deliberately excluded.
 const names = new Map([
-  ['sina.com.cn', '新浪'],
-  ['sohu.com', '搜狐'],
-  ['163.com', '网易'],
-  ['x.com', 'X（Twitter）'],
-  ['toutiao.com', '今日头条'],
-  ['news.baidu.com', '百度新闻'],
-  ['baijiahao.baidu.com', '百家号'],
+  ['sina.com.cn', msg('sina')],
+  ['sohu.com', msg('sohu')],
+  ['163.com', msg('netease')],
+  ['x.com', msg('twitter')],
+  ['toutiao.com', msg('toutiao')],
+  ['news.baidu.com', msg('baidu')],
+  ['baijiahao.baidu.com', msg('baijia')],
 ])
 const sites = document.querySelector('#sites')
 const groups = new Map()
@@ -75,7 +80,7 @@ for (const pattern of chrome.runtime
   // The Baijiahao root is a creator login, not a public reader homepage.
   if (hostname === 'baijiahao.baidu.com') {
     const scope = document.createElement('small')
-    scope.textContent = '公开文章页'
+    scope.textContent = msg('public')
     groups.get(domain).append(scope)
     continue
   }
@@ -83,8 +88,8 @@ for (const pattern of chrome.runtime
   link.href = origin
   link.target = '_blank'
   link.rel = 'noopener noreferrer'
-  link.textContent = hostname.startsWith('news.') && domain !== hostname ? '新闻' : '首页'
-  link.setAttribute('aria-label', name + link.textContent + '（新标签页打开）')
+  link.textContent = hostname.startsWith('news.') && domain !== hostname ? msg('news') : msg('home')
+  link.setAttribute('aria-label', msg('open', [name, link.textContent]))
   link.title = hostname
   groups.get(domain).append(link)
 }
@@ -123,26 +128,25 @@ async function run(testing) {
   }
   output.className = ''
   try {
-    if (!next.model) throw Error('请填写模型名称。')
+    if (!next.model) throw Error(msg('required'))
     const url = endpoint(next.base)
     const pattern = url.protocol + '//' + url.hostname + '/*'
     for (const el of [base, key, model, test, save]) el.disabled = true
-    output.value = testing ? '正在测试…' : '正在保存…'
-    if (!(await chrome.permissions.request({ origins: [pattern] })))
-      throw Error('请允许访问模型接口后重试。')
+    output.value = testing ? msg('testing') : msg('saving')
+    if (!(await chrome.permissions.request({ origins: [pattern] }))) throw Error(msg('denied'))
     if (testing) {
       const sample = '市气象台预计，受冷空气影响，明天全市平均气温将下降12℃，最低气温预计为5℃。'
       const result = await generate(next, sample)
-      if (!result) throw Error('连接成功，但模型未返回可核验的标题。')
-      output.value = '连接成功 · ' + result.title
+      if (!result) throw Error(msg('invalidResult'))
+      output.value = msg('connected', result.title)
     } else {
       await chrome.storage.local.set({ config: next, cache: {} })
       config = next
-      output.value = '已保存，浏览支持的站点时会自动生效。'
+      output.value = msg('saved')
     }
   } catch (error) {
     output.className = 'error'
-    output.value = error instanceof TypeError ? '请检查接口地址、网络和服务状态。' : error.message
+    output.value = error instanceof TypeError ? msg('network') : error.message
   } finally {
     for (const el of [base, key, model, test, save]) el.disabled = false
   }

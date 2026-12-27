@@ -1,0 +1,231 @@
+{
+  "name": {
+    "message": "TLDR · 新聞直說"
+  },
+  "description": {
+    "message": "用自己的模型閱讀內文、改寫新聞標題，將 X 上的中英文長文與串文濃縮成一句話。"
+  },
+  "title": {
+    "message": "TLDR · 支援的網站與模型設定"
+  },
+  "brand": {
+    "message": "新聞直說"
+  },
+  "today": {
+    "message": "今日 Token"
+  },
+  "sites": {
+    "message": "支援的網站"
+  },
+  "intro": {
+    "message": "設定模型後，TLDR 會改寫新聞標題，也會把 X 上的中英文長文與串文濃縮成一句中文。點「原文」可還原貼文。"
+  },
+  "settings": {
+    "message": "模型設定"
+  },
+  "endpoint": {
+    "message": "API 網址"
+  },
+  "compatible": {
+    "message": "相容於 OpenAI"
+  },
+  "key": {
+    "message": "API 金鑰"
+  },
+  "optional": {
+    "message": "本機模型可留空"
+  },
+  "model": {
+    "message": "模型名稱"
+  },
+  "modelHint": {
+    "message": "填入服務商提供的模型 ID"
+  },
+  "test": {
+    "message": "測試連線"
+  },
+  "save": {
+    "message": "儲存"
+  },
+  "privacy": {
+    "message": "金鑰僅儲存在此瀏覽器的擴充功能中。新聞內文和符合條件的 X 貼文會傳送至你指定的模型服務，可能產生費用。測試只會傳送一段範例新聞。"
+  },
+  "noUsage": {
+    "message": "未收到用量資料"
+  },
+  "partialUsage": {
+    "message": "僅含已回報用量"
+  },
+  "unit": {
+    "message": "1 M = 1,000,000 Token，依本機日期統計"
+  },
+  "unknown": {
+    "message": "用量未知"
+  },
+  "total": {
+    "message": "輸入與輸出合計 $arg1$ Token",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "missing": {
+    "message": "$arg1$ 次回應未提供用量",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "sina": {
+    "message": "新浪"
+  },
+  "sohu": {
+    "message": "搜狐"
+  },
+  "netease": {
+    "message": "網易"
+  },
+  "twitter": {
+    "message": "X（Twitter）"
+  },
+  "toutiao": {
+    "message": "今日頭條"
+  },
+  "baidu": {
+    "message": "百度新聞"
+  },
+  "baijia": {
+    "message": "百家號"
+  },
+  "public": {
+    "message": "公開文章頁"
+  },
+  "home": {
+    "message": "首頁"
+  },
+  "news": {
+    "message": "新聞"
+  },
+  "open": {
+    "message": "$arg1$$arg2$（在新分頁開啟）",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      },
+      "arg2": {
+        "content": "$2"
+      }
+    }
+  },
+  "required": {
+    "message": "請填寫模型名稱。"
+  },
+  "testing": {
+    "message": "測試中…"
+  },
+  "saving": {
+    "message": "儲存中…"
+  },
+  "denied": {
+    "message": "請允許存取模型服務後再試。"
+  },
+  "invalidResult": {
+    "message": "已連線，但模型未傳回可核對的標題。"
+  },
+  "connected": {
+    "message": "連線成功 · $arg1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "saved": {
+    "message": "已儲存，瀏覽支援的網站時會自動生效。"
+  },
+  "network": {
+    "message": "請檢查 API 網址、網路與服務狀態。"
+  },
+  "invalidUrl": {
+    "message": "請使用 HTTPS 或本機 HTTP 網址，不含密碼和查詢參數。"
+  },
+  "httpError": {
+    "message": "模型請求失敗（HTTP $arg1$）",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "recordError": {
+    "message": "TLDR 無法記錄此次 Token 用量"
+  },
+  "rewritten": {
+    "message": "TLDR 已改寫"
+  },
+  "headline": {
+    "message": "TLDR · 原標題：$arg1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "source": {
+    "message": "內文依據：$arg1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "partCount": {
+    "message": "已讀 $arg1$ 則 · 可能不完整",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "partial": {
+    "message": "僅部分內容"
+  },
+  "thread": {
+    "message": "串文 · $arg1$ 則",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "summary": {
+    "message": "一句話"
+  },
+  "collapse": {
+    "message": "收合原文"
+  },
+  "original": {
+    "message": "原文"
+  },
+  "partialSource": {
+    "message": "TLDR · 未讀完，原文依據：$arg1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "postSource": {
+    "message": "TLDR · 原文依據：$arg1$",
+    "placeholders": {
+      "arg1": {
+        "content": "$1"
+      }
+    }
+  },
+  "language": {
+    "message": "zh-TW"
+  }
+}

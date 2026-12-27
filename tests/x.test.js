@@ -128,7 +128,7 @@ test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
       )
       await mark(100).waitFor()
       await mark(101).waitFor()
-      assert.match(await mark(101).innerText(), /串帖 · 2 条/)
+      assert.match(await mark(101).innerText(), /串帖 · 2 条|串文 · 2 則|Thread · 2 posts/)
       assert.ok((await mark(101).innerText()).includes(title))
       assert.equal(await mark(102).count(), 0)
       assert.equal(await mark(103).count(), 0)
@@ -147,6 +147,7 @@ test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
       if (process.env.X_PREVIEW)
         await page.locator('#post101').screenshot({ path: process.env.X_PREVIEW })
       const button = mark(101).getByRole('button')
+      assert.match(await button.innerText(), /^(Original|原文)$/)
       await button.click()
       assert.equal(await page.locator('#post101 [data-testid=tweetText]').innerText(), en)
       assert.equal(await page.locator('#post101 [role=group] button').count(), 3)
@@ -157,7 +158,9 @@ test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
   )
   await t.test('partial coverage and dynamic arrival of part two', async () => {
     await show(card(200, en) + card(201, '(2/2) unrelated reply', 'outsider'))
-    await mark(200).getByText('仅部分内容').waitFor()
+    await mark(200)
+      .getByText(/仅部分内容|僅部分內容|Partial summary/)
+      .waitFor()
     assert.deepEqual(unexpected, [])
     assert.equal(model.at(-1).body, en)
     await page
@@ -215,7 +218,9 @@ test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
           '<button data-testid="tweet-text-show-more-link">Show more</button>',
         ),
       )
-      await mark(600).getByText('仅部分内容').waitFor()
+      await mark(600)
+        .getByText(/仅部分内容|僅部分內容|Partial summary/)
+        .waitFor()
       assert.equal(model.at(-1).body, teaser)
       const n = model.length
       await page.reload()
@@ -231,7 +236,9 @@ test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
         },
         teaser + '\n' + expanded,
       )
-      await mark(600).getByText('一句话').waitFor()
+      await mark(600)
+        .getByText(/一句话|一句話|Summary/)
+        .waitFor()
       assert.ok(model.at(-1).body.includes(expanded))
       assert.deepEqual(unexpected, [])
       assert.ok(model.every((call) => call.auth === 'Bearer model-only'))
