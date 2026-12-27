@@ -164,6 +164,21 @@ npm test
 
 添加站点时，请同步检查 [URL 白名单](extension/sites.js)、[正文提取与标题替换](extension/content.js)和 [Manifest 权限](extension/manifest.json)，并补充测试。
 
+### 开发时自动重载
+
+在项目根目录运行 `npm run dev`。它会先检查当前版本，再持续监听 `extension/`。每次保存后，开发工具会加载最新副本，验证后台脚本的版本标记，打开或刷新设置页、模拟新闻列表和 X 串帖，检查改写、原文依据和原文切换。看到 `PASS` 说明本轮验证通过。出现 `FAIL` 时，修正代码并保存即可继续，无需重启监听器。
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm run dev` | 无窗口监听，按 Ctrl+C 停止 |
+| `npm run dev:ui` | 查看独立测试窗口和测试页面 |
+| `npm run dev:check` | 验证当前副本后退出，失败时返回非零退出码 |
+| `npm run test:reload` | 在临时项目中模拟连续保存、语法错误和后台脚本异常，检查恢复能力 |
+
+开发工具在 macOS 上优先使用已安装的 Brave，也可以通过 `TLDR_BROWSER` 指定测试浏览器。找不到 Brave 时使用 Playwright 的 Chromium 浏览器包。所有页面和模型响应都由本地测试提供，不读取日常浏览器配置，不消耗模型额度。
+
+如果浏览器没有在原窗口启动新的扩展后台，工具会自动重启独立测试浏览器并重新打开测试页。此时它不会保留页面状态。查看 `work/dev/status.json` 确认本轮状态和加载方式，截图保存在同一目录中。日常浏览器里的插件仍按上面的更新步骤生效。
+
 <details>
 <summary>用本地百家号 HTML 样本排查</summary>
 

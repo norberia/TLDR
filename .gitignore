@@ -5,3 +5,6 @@ node_modules/
 
 # Private HTML samples and browser resource folders
 /samples/
+
+# Local Hot Reload output
+/work/dev/
