@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "TLDR · 新闻直说",
   "description": "只读进入视野的新闻，依据正文把标题说清楚。使用你自己的模型。",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" },
   "minimum_chrome_version": "120",
   "permissions": ["storage"],

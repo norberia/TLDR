@@ -57,7 +57,7 @@ test(
         return route.fulfill({
           contentType: 'text/html; charset=utf-8',
           body: `<a id="one" href="${article}?tracking=x"><strong>${original}</strong></a>
-      <a id="duplicate" href="${article}">${original}</a>
+      <a id="duplicate" style="color:white;background:black" href="${article}">${original}</a>
       <a href="/news/">一个普通的新闻分类</a>
       <div style="height:2500px"></div>
       <a id="two" href="https://www.sohu.com/a/222_789">${original}</a>`,
@@ -103,6 +103,19 @@ test(
     assert.equal(hits.length, 0)
     await page.locator('#one strong').getByText(title).waitFor()
     await page.locator('#duplicate [data-tldr-mark]').waitFor()
+    await t.test(
+      'bubble follows headline contrast and retains the original text color',
+      async () => {
+        const color = (selector) =>
+          page.locator(selector + ' [data-tldr-mark] svg path:last-child').getAttribute('fill')
+        assert.equal(await color('#one'), '#111')
+        assert.equal(await color('#duplicate'), 'white')
+        assert.equal(
+          await page.locator('#duplicate').evaluate((el) => getComputedStyle(el).color),
+          'rgb(255, 255, 255)',
+        )
+      },
+    )
     assert.equal(await page.innerText('#duplicate'), title)
     assert.equal(await page.locator('[data-tldr-mark]').count(), 2)
     assert.equal(await page.locator('#one strong [data-tldr-mark]').count(), 1)

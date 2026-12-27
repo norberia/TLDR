@@ -3,8 +3,8 @@
 }
 body {
   margin: 0;
-  background: #f6f7f3;
-  color: #182d28;
+  background: #f7f7f7;
+  color: #171717;
   font:
     15px/1.7 system-ui,
     sans-serif;
@@ -22,12 +22,12 @@ form div {
   gap: 12px;
 }
 header {
-  color: #48655e;
+  color: #555555;
   font-weight: 500;
 }
 strong {
   font: bold 22px system-ui;
-  color: #173b31;
+  color: #111111;
   letter-spacing: -1px;
   gap: 8px;
 }
@@ -39,16 +39,16 @@ h2 {
 }
 p {
   margin: 0;
-  color: #50635e;
+  color: #555555;
 }
 form,
 #sites {
   background: white;
-  border: 1px solid #dde4de;
+  border: 1px solid #dedede;
   border-radius: 18px;
   margin: 0 0 10px;
   padding: 24px;
-  box-shadow: 0 5px 20px #1d392508;
+  box-shadow: 0 5px 20px #00000008;
 }
 label {
   font-weight: 600;
@@ -58,12 +58,12 @@ small,
 .note {
   font-size: 13px;
   font-weight: 400;
-  color: #61716b;
+  color: #626262;
 }
 input,
 button {
   font: inherit;
-  border: 1px solid #ccd6d2;
+  border: 1px solid #cccccc;
   border-radius: 9px;
   padding: 10px 13px;
   background: white;
@@ -76,7 +76,7 @@ input {
 a:focus-visible,
 input:focus-visible,
 button:focus-visible {
-  outline: 3px solid #83dcb2;
+  outline: 2px solid #555555;
   outline-offset: 2px;
 }
 form div {
@@ -88,7 +88,7 @@ button {
   font-weight: 600;
 }
 #save {
-  background: #155844;
+  background: #111111;
   color: white;
   border-color: transparent;
 }
@@ -102,10 +102,20 @@ button:disabled {
 output:not(:empty) {
   display: block;
   margin-top: 14px;
-  color: #155844;
+  color: #111111;
 }
-output.error {
-  color: #ac3216;
+#save:hover {
+  background: #333;
+}
+::selection {
+  color: white;
+  background: #111;
+}
+output.error:not(:empty) {
+  border-left: 3px solid #111;
+  padding-left: 10px;
+  font-weight: 600;
+  color: #111111;
 }
 
 #sites {
@@ -119,7 +129,7 @@ output.error {
   gap: 20px;
 }
 #sites li + li {
-  border-top: 1px solid #e8ece9;
+  border-top: 1px solid #eaeaea;
 }
 #sites span {
   margin-right: auto;
@@ -129,7 +139,7 @@ output.error {
   margin-left: 12px;
 }
 #sites a {
-  color: #155844;
+  color: #111111;
   font-weight: 500;
   font-size: 14px;
   text-decoration: none;
