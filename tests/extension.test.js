@@ -31,7 +31,7 @@ test(
     const dir = await mkdtemp(join(tmpdir(), 'tldr-'))
     await cp('extension', dir, { recursive: true })
     const manifest = JSON.parse(await readFile(join(dir, 'manifest.json')))
-    manifest.host_permissions.push('http://127.0.0.1/*')
+    manifest.host_permissions.push('http://127.0.0.1/*', 'https://api.x.com/*')
     await writeFile(join(dir, 'manifest.json'), JSON.stringify(manifest))
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
@@ -83,7 +83,7 @@ test(
     })
     await page.goto(origin + '/options.html')
     if (process.env.TLDR_PREVIEW) {
-      await page.setViewportSize({ width: 760, height: 820 })
+      await page.setViewportSize({ width: 760, height: 1220 })
       await page.screenshot({ path: process.env.TLDR_PREVIEW, fullPage: true })
     }
     await page.fill('#base', 'http://127.0.0.1:' + server.address().port + '/v1')
@@ -286,6 +286,29 @@ test(
     )
     await page.goto(origin + '/options.html')
     await page.waitForFunction(() => document.querySelector('#model').value === 'fixture')
+    await t.test(
+      'optional X credential can be configured and removed without changing the model',
+      async () => {
+        assert.equal(await page.locator('#xToken').isVisible(), false)
+        await page.locator('summary').click()
+        await page.fill('#xToken', 'fake-token')
+        await page.click('#save')
+        await page.getByText(/已保存/).waitFor()
+        await page.reload()
+        await page.waitForFunction(() => document.querySelector('#xToken').value === 'fake-token')
+        assert.equal(await page.inputValue('#key'), 'test-only')
+        if (!(await page.locator('#xToken').isVisible())) await page.locator('summary').click()
+        await page.fill('#xToken', '')
+        await page.click('#save')
+        await page.getByText(/已保存/).waitFor()
+        assert.equal(
+          await worker.evaluate(
+            async () => (await chrome.storage.local.get('config')).config.xToken,
+          ),
+          '',
+        )
+      },
+    )
     await page.fill('#base', 'https://other.example/v1')
     assert.equal(await page.inputValue('#key'), '')
   },

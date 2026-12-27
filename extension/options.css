@@ -169,3 +169,19 @@ output.error:not(:empty) {
     white-space: nowrap;
   }
 }
+details {
+  margin: 0 0 18px;
+  border-block: 1px solid #e6e6e6;
+  padding: 10px 0;
+}
+summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+}
+details p {
+  margin: 8px 0;
+}
+details input {
+  margin-bottom: 0;
+}

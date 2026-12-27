@@ -1,6 +1,6 @@
 {
   "name": "tldr",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Rewrite Chinese news headlines from article text with your own model.",
   "scripts": {
     "test": "node --test tests/*.test.js",

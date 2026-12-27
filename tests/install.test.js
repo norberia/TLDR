@@ -19,7 +19,7 @@ test(
     const origin = 'chrome-extension://' + new URL(worker.url()).host
     const page = await context.newPage()
     await page.goto(origin + '/options.html')
-    assert.equal(await page.locator('input').count(), 3)
+    assert.equal(await page.locator('input:visible').count(), 3)
     assert.equal(await page.inputValue('#key'), '')
     const requests = []
     await context.route('**/*', (route) => {
@@ -31,7 +31,7 @@ test(
     })
     await t.test('site list exposes all supported entrances and keeps settings open', async () => {
       const nav = page.getByRole('navigation', { name: '支持的站点' })
-      assert.equal(await nav.getByRole('listitem').count(), 6)
+      assert.equal(await nav.getByRole('listitem').count(), 7)
       const links = await nav.getByRole('link').evaluateAll((nodes) => nodes.map((a) => a.href))
       assert.deepEqual(links.sort(), [
         'https://news.163.com/',
@@ -42,6 +42,7 @@ test(
         'https://www.sina.com.cn/',
         'https://www.sohu.com/',
         'https://www.toutiao.com/',
+        'https://x.com/',
       ])
       assert.equal(await nav.getByText('公开文章页').count(), 1)
       assert.equal(await nav.getByRole('link', { name: /百家号/ }).count(), 0)

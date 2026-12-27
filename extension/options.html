@@ -15,8 +15,8 @@
         <h1 id="sites-title">支持的站点</h1>
         <ul id="sites"></ul>
         <p class="note">
-          配置模型后，TLDR
-          会自动改写能读取正文的新闻标题。将鼠标停在带气泡标记的标题上，即可查看原标题和依据。
+          配置模型后，TLDR 会改写新闻标题，也会把 X
+          上的中英文长帖和串帖总结成一句中文。点「原文」可还原帖子。
         </p>
       </nav>
       <h2 id="settings-title">模型设置</h2>
@@ -33,11 +33,30 @@
         <input id="key" type="password" autocomplete="off" placeholder="sk-…" spellcheck="false" />
         <label for="model">模型名称</label>
         <input id="model" required placeholder="填写服务商提供的模型 ID" spellcheck="false" />
+        <details>
+          <summary>补读 X 折叠内容（可选）</summary>
+          <p class="note">
+            默认只总结页面已加载的帖子。如需补读长帖和作者续帖，可使用自己的 X
+            API，可能产生额外费用。
+          </p>
+          <label for="xToken">X API Bearer Token</label>
+          <input
+            id="xToken"
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="留空即可使用基础摘要"
+          />
+          <p class="note">
+            只填 X 开发者应用的令牌。仅发送给 api.x.com，清空并保存可停用。测试连接仅检查模型。
+          </p>
+        </details>
         <div><button id="test" type="button">测试连接</button><button id="save">保存</button></div>
         <output role="status" aria-live="polite"></output>
       </form>
       <p class="note">
-        密钥仅保存在此浏览器的扩展存储中。正文会发送到你指定的接口，可能产生费用。测试只发送一段示例新闻。
+        密钥仅保存在此浏览器的扩展存储中。新闻正文和符合条件的 X
+        帖子会发送到你指定的模型接口，可能产生费用。测试只发送一段示例新闻。
       </p>
     </main>
     <script type="module" src="options.js"></script>
