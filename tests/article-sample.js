@@ -1,3 +1,4 @@
+import { browserPath } from '../scripts/brave.js'
 // Replay a locally saved article in a disposable profile. Never navigate to
 // the source page or load its scripts, assets, credentials or real model.
 import { chromium } from 'playwright'
@@ -10,7 +11,7 @@ const raw = await readFile(file, 'utf8')
 const dir = resolve('extension')
 const context = await chromium.launchPersistentContext('', {
   channel: 'chromium',
-  executablePath: process.env.TLDR_BROWSER,
+  executablePath: await browserPath(),
   headless: true,
   args: [
     '--disable-extensions-except=' + dir,

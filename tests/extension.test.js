@@ -1,3 +1,4 @@
+import { browserPath } from '../scripts/brave.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -35,7 +36,7 @@ test(
     await writeFile(join(dir, 'manifest.json'), JSON.stringify(manifest))
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
-      executablePath: process.env.TLDR_BROWSER,
+      executablePath: await browserPath(),
       headless: true,
       args: ['--disable-extensions-except=' + dir, '--load-extension=' + dir],
     })

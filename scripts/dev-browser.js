@@ -3,21 +3,6 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { access } from 'node:fs/promises'
-
-const brave = '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser'
-export async function browserPath() {
-  if (process.env.TLDR_BROWSER) return process.env.TLDR_BROWSER
-  if (
-    process.platform === 'darwin' &&
-    (await access(brave).then(
-      () => true,
-      () => false,
-    ))
-  )
-    return brave
-  return chromium.executablePath()
-}
 
 const news = 'https://news.sina.com.cn/'
 const article = new URL('c/doc-tldr-fixture.shtml', news).href
@@ -35,8 +20,8 @@ const card = (id, text) =>
 
 export async function openBrowser(dir, executablePath, headed) {
   const ctx = await chromium.launchPersistentContext('', {
-    executablePath,
     channel: 'chromium',
+    executablePath,
     headless: !headed,
     viewport: { width: 840, height: 1200 },
     args: [

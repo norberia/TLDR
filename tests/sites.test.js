@@ -1,3 +1,4 @@
+import { browserPath } from '../scripts/brave.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -7,7 +8,7 @@ test('new site adapters on offline page fixtures', { timeout: 40000 }, async (t)
   const dir = resolve('extension')
   const context = await chromium.launchPersistentContext('', {
     channel: 'chromium',
-    executablePath: process.env.TLDR_BROWSER,
+    executablePath: await browserPath(),
     headless: true,
     args: ['--disable-extensions-except=' + dir, '--load-extension=' + dir],
   })

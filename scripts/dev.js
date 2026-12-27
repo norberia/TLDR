@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { spawnSync } from 'node:child_process'
-import { browserPath, openBrowser } from './dev-browser.js'
+import { browserPath } from './brave.js'
+import { openBrowser } from './dev-browser.js'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const source = join(root, 'extension')
