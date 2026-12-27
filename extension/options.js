@@ -1,5 +1,41 @@
 import { endpoint, generate } from './model.js'
 
+// Derive links from the pages where TLDR actually runs. Provider and
+// article-fetch permissions are deliberately excluded.
+const names = new Map([
+  ['sina.com.cn', '新浪'],
+  ['sohu.com', '搜狐'],
+  ['163.com', '网易'],
+])
+const sites = document.querySelector('#sites')
+const groups = new Map()
+for (const pattern of chrome.runtime
+  .getManifest()
+  .content_scripts.flatMap((script) => script.matches)) {
+  const { origin, hostname } = new URL(pattern)
+  const domain = hostname.replace(/^(www|news)\./, '')
+  const name = names.get(domain) || domain
+  if (!groups.has(domain)) {
+    const row = document.createElement('li')
+    const label = document.createElement('span')
+    label.textContent = name
+    const host = document.createElement('small')
+    host.textContent = domain
+    label.append(host)
+    row.append(label)
+    sites.append(row)
+    groups.set(domain, row)
+  }
+  const link = document.createElement('a')
+  link.href = origin
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+  link.textContent = hostname.startsWith('news.') ? '新闻' : '首页'
+  link.setAttribute('aria-label', name + link.textContent + '（新标签页打开）')
+  link.title = hostname
+  groups.get(domain).append(link)
+}
+
 const form = document.querySelector('form')
 const { base, key, model, test, save } = form.elements
 const output = document.querySelector('output')

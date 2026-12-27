@@ -84,7 +84,7 @@ test(
     await page.goto(origin + '/options.html')
     if (process.env.TLDR_PREVIEW) {
       await page.setViewportSize({ width: 760, height: 820 })
-      await page.screenshot({ path: process.env.TLDR_PREVIEW })
+      await page.screenshot({ path: process.env.TLDR_PREVIEW, fullPage: true })
     }
     await page.fill('#base', 'http://127.0.0.1:' + server.address().port + '/v1')
     await page.fill('#key', 'test-only')

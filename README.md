@@ -15,7 +15,7 @@
 1. [下载源码](https://github.com/norberia/TLDR/archive/refs/heads/main.zip)并解压，或者用 GitHub Desktop 克隆本仓库。
 2. 打开 Chrome 的 `chrome://extensions` 或 Brave 的 `brave://extensions`，开启「开发者模式」。
 3. 点「加载已解压的扩展程序」，选择仓库里的 **`extension`** 文件夹，其中有 `manifest.json`。无需构建。
-4. 从扩展菜单点击 TLDR，填写接口地址、API Key 和模型名称。点击「测试连接」，确认浏览器请求的域名属于你选择的服务，再点「保存」。测试可能产生一次模型费用。
+4. 从扩展菜单点击 TLDR。页面顶部列出支持的站点，可直接打开各站首页或新闻频道。在下方填写接口地址、API Key 和模型名称。点击「测试连接」，确认浏览器请求的域名属于你选择的服务，再点「保存」。测试可能产生一次模型费用。
 5. 新打开[新浪新闻](https://news.sina.com.cn/)试用。安装前就已打开的新闻页需刷新一次。
 
 更新时，在 GitHub Desktop 拉取最新代码，然后在浏览器的扩展管理页重新加载 TLDR 并刷新新闻页。
@@ -23,7 +23,7 @@
 <details>
 <summary>查看设置页面和接口格式</summary>
 
-<img src="docs/settings.png" width="520" alt="TLDR 设置页，依次填写接口地址、API Key、模型名称">
+<img src="docs/settings.png" width="520" alt="TLDR 支持的站点列表与模型设置">
 
 接口须支持 OpenAI 兼容的 Chat Completions，接受 system 和 user 消息并返回非流式文本。若服务地址为 `https://example.org/v1`，扩展会请求 `https://example.org/v1/chat/completions`。也可以直接粘贴完整的 Chat Completions 地址。
 

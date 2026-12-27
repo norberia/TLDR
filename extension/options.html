@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>TLDR · 模型设置</title>
+    <title>TLDR · 支持的站点与模型设置</title>
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
@@ -11,12 +11,16 @@
       <header>
         <strong><img src="icon48.png" width="34" height="34" alt="" /> TLDR</strong>新闻直说
       </header>
-      <h1>让标题把事情说清楚。</h1>
-      <p>
-        接入你的模型，TLDR
-        会在你浏览新浪、搜狐和网易新闻时，根据正文重写看得见的标题。悬停即可查看原标题和依据。
-      </p>
-      <form>
+      <nav aria-labelledby="sites-title">
+        <h1 id="sites-title">支持的站点</h1>
+        <ul id="sites"></ul>
+        <p class="note">
+          配置模型后，TLDR
+          会自动改写能读取正文的新闻标题。悬停在绿色标记旁的标题上即可查看原标题和依据。
+        </p>
+      </nav>
+      <h2 id="settings-title">模型设置</h2>
+      <form aria-labelledby="settings-title">
         <label for="base">接口地址 <small>OpenAI 兼容</small></label>
         <input
           id="base"
