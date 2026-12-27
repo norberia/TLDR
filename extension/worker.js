@@ -40,6 +40,16 @@ async function fetchBody(url, sender) {
       { documentId: sender.documentId },
     )
   }
+  if (
+    url.startsWith('https://www.toutiao.com/article/') &&
+    sender.origin === 'https://www.toutiao.com'
+  ) {
+    return chrome.tabs.sendMessage(
+      sender.tab.id,
+      { type: 'render', url },
+      { documentId: sender.documentId },
+    )
+  }
   const response = await fetch(url, {
     credentials: 'omit',
     redirect: 'error',
@@ -73,7 +83,13 @@ async function read(url, sender, config) {
       return { retryAt: Date.now() + 2000, attempted: true }
     return null
   }
-  if (!body || (await local.get('config')).config?.version !== config.version) return null
+  if (body?.deferred) return { deferred: true }
+  if (
+    typeof body !== 'string' ||
+    !body ||
+    (await local.get('config')).config?.version !== config.version
+  )
+    return null
   if (Date.now() < pausedUntil) return { retryAt: pausedUntil, attempted: false }
   let result
   try {

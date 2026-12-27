@@ -29,18 +29,22 @@ test(
         body: '<a href="https://www.sohu.com/a/123_456">明天突然减12℃，发生了什么？</a>',
       })
     })
-    await t.test('site list exposes all six entrances and keeps settings open', async () => {
+    await t.test('site list exposes all supported entrances and keeps settings open', async () => {
       const nav = page.getByRole('navigation', { name: '支持的站点' })
-      assert.equal(await nav.getByRole('listitem').count(), 3)
+      assert.equal(await nav.getByRole('listitem').count(), 6)
       const links = await nav.getByRole('link').evaluateAll((nodes) => nodes.map((a) => a.href))
       assert.deepEqual(links.sort(), [
         'https://news.163.com/',
+        'https://news.baidu.com/',
         'https://news.sina.com.cn/',
         'https://news.sohu.com/',
         'https://www.163.com/',
         'https://www.sina.com.cn/',
         'https://www.sohu.com/',
+        'https://www.toutiao.com/',
       ])
+      assert.equal(await nav.getByText('公开文章页').count(), 1)
+      assert.equal(await nav.getByRole('link', { name: /百家号/ }).count(), 0)
       await page.setViewportSize({ width: 320, height: 560 })
       assert.ok(
         await page.evaluate(

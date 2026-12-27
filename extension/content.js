@@ -5,27 +5,78 @@ function extract(html, url) {
   return extractBody(template.content, url)
 }
 
+const baijiaBody = [
+  '#ssr-content',
+  '#article',
+  '#article-content',
+  '#article-container',
+  '.article-content',
+  '.article-content-container',
+  '[class*="index-module_articleWrap"]',
+  '[class*="index-module_contentWrap"]',
+  '[class*="article-content"]',
+  'article',
+].join(',')
+
 function extractBody(root, url) {
-  const selector = url.includes('sohu.com/')
-    ? '#mp-editor, article.article'
-    : url.includes('163.com/')
-      ? '.post_body, #endText'
-      : '#article, .article-body'
-  const article = root.querySelector(selector)?.cloneNode(true)
-  if (!article) return null
-  for (const node of article.querySelectorAll(
-    'script,style,noscript,aside,footer,nav,form,h1,.ad,.statement,.show-all,.article-editor,.recommend,[hidden]',
-  ))
-    node.remove()
-  const body = [...article.querySelectorAll('p')]
-    .map((p) => p.textContent.trim())
-    .filter((s) => s && !/^(责任编辑|返回搜狐|点击进入专题)/.test(s))
-    .join('\n')
-    .slice(0, 6000)
-  return body.length >= 60 ? body : null
+  const host = new URL(url).hostname
+  const baijia = host === 'baijiahao.baidu.com'
+  const selector = baijia
+    ? baijiaBody
+    : host === 'www.toutiao.com'
+      ? 'article.tt-article-content, .article-content article, article.syl-article-base'
+      : host === 'www.sohu.com'
+        ? '#mp-editor, article.article'
+        : host === 'www.163.com'
+          ? '.post_body, #endText'
+          : '#article, .article-body'
+  const source = root.querySelector(selector)
+  if (source) {
+    const article = source.cloneNode(true)
+    for (const node of article.querySelectorAll(
+      'script,style,noscript,aside,footer,nav,form,h1,.ad,.statement,.show-all,.article-editor,.recommend,[hidden],[class*="_comment"],[class*="_recommend"],[class*="_related"],[class*="_author"],[class*="_title"]',
+    ))
+      node.remove()
+    const blocks = baijia
+      ? 'p,.bjh-p,[class*="index-module_textWrap"],[class*="index-module_paragraph"],[data-node="paragraph"]'
+      : 'p'
+    let paragraphs = [...article.querySelectorAll(blocks)]
+    if (baijia && !paragraphs.length)
+      paragraphs = [...article.querySelectorAll('[class*="index-module_text_"]')]
+    const body = paragraphs
+      .filter((p) => !p.parentElement?.closest(blocks))
+      .map((p) => p.textContent.trim())
+      .filter((s) => s && !/^(责任编辑|返回搜狐|点击进入专题)/.test(s))
+      .join('\n')
+      .slice(0, 6000)
+    if (body.length >= 60) return body
+  }
+  // Only use structured article text from a fetched page, never stale data
+  // left behind by a previous article in a single-page application.
+  if (root !== document && (baijia || host === 'www.toutiao.com')) {
+    for (const script of root.querySelectorAll('script[type="application/ld+json"]')) {
+      try {
+        const data = JSON.parse(script.textContent)
+        const nodes = Array.isArray(data) ? data : data['@graph'] || [data]
+        for (const node of nodes) {
+          if (!['Article', 'NewsArticle', 'BlogPosting'].includes(node['@type'])) continue
+          if (typeof node.articleBody === 'string' && node.articleBody.trim().length >= 60)
+            return node.articleBody.trim().slice(0, 6000)
+        }
+      } catch {
+        /* Invalid structured data is not article text. */
+      }
+    }
+  }
+  return null
 }
 
-const headingSelector = 'h1.main-title, .text-title h1, h1.post_title'
+const headingSelector =
+  location.hostname === 'www.toutiao.com'
+    ? '.article-content h1'
+    : location.hostname === 'baijiahao.baidu.com'
+      ? 'h1, .article-title, [class*="index-module_titleText"], [class*="index-module_title_"]'
+      : 'h1.main-title, .text-title h1, h1.post_title'
 function urlOf(node) {
   return articleURL(node.matches('a') ? node.href : location.href)
 }
@@ -79,8 +130,9 @@ function prioritize(event) {
     link = [...visible].find((candidate) => entries.get(candidate)?.url === url)
   }
   const item = entries.get(link)
-  if (!item || item.started) return
+  if (!item || (item.started && !renders.has(item.url))) return
   priorityLink = link
+  if (item.started) return
   if (!visible.has(link) || item.retryAt > Date.now()) return
   clearTimeout(item.timer)
   queue.add(link)
@@ -117,6 +169,65 @@ function markTitle(node) {
   return mark
 }
 
+// Toutiao serves a script shell to ordinary fetches. Render public articles
+// only under their own origin, with an ephemeral, credentialless context.
+const renders = new Map()
+let rendering = 0
+
+function stillVisible(url) {
+  return !document.hidden && [...visible].some((link) => entries.get(link)?.url === url)
+}
+
+function renderToutiao(url) {
+  return new Promise((resolve) => {
+    const frame = document.createElement('iframe')
+    if (!('credentialless' in frame)) return resolve(null)
+    frame.credentialless = true
+    frame.hidden = true
+    frame.style.setProperty('display', 'none', 'important')
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin')
+    frame.setAttribute('aria-hidden', 'true')
+    frame.tabIndex = -1
+    frame.referrerPolicy = 'no-referrer'
+    frame.src = url
+    const finish = (body) => {
+      clearInterval(timer)
+      frame.remove()
+      resolve(body)
+    }
+    const end = Date.now() + 12000
+    const timer = setInterval(() => {
+      if (!stillVisible(url)) return finish({ deferred: true })
+      if (!frame.isConnected || Date.now() >= end) return finish(null)
+      const doc = frame.contentDocument
+      if (!doc || articleURL(doc.URL) !== url || !doc.querySelector('article p')) return
+      const body = extractBody(doc, url)
+      if (body) finish(body)
+    }, 200)
+    document.body.append(frame)
+  })
+}
+
+function drainRenders() {
+  while (renders.size && rendering < 2) {
+    const priorityUrl = entries.get(priorityLink)?.url
+    const url = renders.has(priorityUrl) ? priorityUrl : renders.keys().next().value
+    const reply = renders.get(url)
+    renders.delete(url)
+    if (!stillVisible(url)) {
+      reply({ deferred: true })
+      continue
+    }
+    rendering++
+    renderToutiao(url)
+      .then(reply, () => reply(null))
+      .finally(() => {
+        rendering--
+        drainRenders()
+      })
+  }
+}
+
 function drain() {
   while (!document.hidden && active < MAX_CONCURRENT && queue.size) {
     const link = queue.has(priorityLink) ? priorityLink : queue.values().next().value
@@ -136,6 +247,11 @@ function drain() {
           item.node.data !== item.original
         )
           return
+        if (result.deferred) {
+          item.started = false
+          schedule(link)
+          return
+        }
         if (result.retryAt) {
           // Cooldown skips did not send a request. Only count real attempts.
           if (result.attempted && item.retried) return
@@ -187,7 +303,13 @@ function inspect(link) {
     forget(link, old)
   }
   if (!url || !link.isConnected || link.closest('nav,footer,[contenteditable]')) return
-  if (!link.matches('a') && !extractBody(document, url)) return
+  if (!link.matches('a')) {
+    if (location.hostname === 'baijiahao.baidu.com') {
+      const main = document.querySelector('h1') || document.querySelector(headingSelector)
+      if (link !== main || link.closest('aside,[class*="_recommend"],[class*="_related"]')) return
+    }
+    if (link.closest('a') || !extractBody(document, url)) return
+  }
   const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT)
   let best
   let priority = -1
@@ -255,6 +377,16 @@ document.addEventListener('visibilitychange', () => {
   }
 })
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (
+    message.type === 'render' &&
+    location.origin === 'https://www.toutiao.com' &&
+    articleURL(message.url) === message.url &&
+    message.url.startsWith(location.origin + '/article/')
+  ) {
+    renders.set(message.url, reply)
+    drainRenders()
+    return true
+  }
   if (message.type === 'current' && articleURL(location.href) === message.url) {
     reply(extractBody(document, message.url))
   }

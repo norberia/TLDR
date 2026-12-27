@@ -6,6 +6,9 @@ const names = new Map([
   ['sina.com.cn', '新浪'],
   ['sohu.com', '搜狐'],
   ['163.com', '网易'],
+  ['toutiao.com', '今日头条'],
+  ['news.baidu.com', '百度新闻'],
+  ['baijiahao.baidu.com', '百家号'],
 ])
 const sites = document.querySelector('#sites')
 const groups = new Map()
@@ -13,7 +16,7 @@ for (const pattern of chrome.runtime
   .getManifest()
   .content_scripts.flatMap((script) => script.matches)) {
   const { origin, hostname } = new URL(pattern)
-  const domain = hostname.replace(/^(www|news)\./, '')
+  const domain = names.has(hostname) ? hostname : hostname.replace(/^(www|news)\./, '')
   const name = names.get(domain) || domain
   if (!groups.has(domain)) {
     const row = document.createElement('li')
@@ -26,11 +29,18 @@ for (const pattern of chrome.runtime
     sites.append(row)
     groups.set(domain, row)
   }
+  // The Baijiahao root is a creator login, not a public reader homepage.
+  if (hostname === 'baijiahao.baidu.com') {
+    const scope = document.createElement('small')
+    scope.textContent = '公开文章页'
+    groups.get(domain).append(scope)
+    continue
+  }
   const link = document.createElement('a')
   link.href = origin
   link.target = '_blank'
   link.rel = 'noopener noreferrer'
-  link.textContent = hostname.startsWith('news.') ? '新闻' : '首页'
+  link.textContent = hostname.startsWith('news.') && domain !== hostname ? '新闻' : '首页'
   link.setAttribute('aria-label', name + link.textContent + '（新标签页打开）')
   link.title = hostname
   groups.get(domain).append(link)

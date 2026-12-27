@@ -64,3 +64,25 @@ test('does not confuse percentage points with percentages or omit scale', () => 
     assert.equal(validate(JSON.stringify({ title, evidence }), evidence), null)
   }
 })
+
+test('Toutiao and Baijiahao keep complete identifiers without tracking parameters', () => {
+  const id = '1885682665059897209'
+  assert.equal(
+    articleURL('http://baijiahao.baidu.com/s?for=pc&id=' + id + '&wfr=spider'),
+    'https://baijiahao.baidu.com/s?id=' + id,
+  )
+  assert.equal(
+    articleURL('https://www.toutiao.com/article/' + id + '?source=feed'),
+    'https://www.toutiao.com/article/' + id + '/',
+  )
+  for (const url of [
+    'https://baijiahao.baidu.com/builder/theme/bjh/login',
+    'https://baijiahao.baidu.com/s?id=' + id + '&id=' + id,
+    'https://baijiahao.baidu.com/s?id=abc',
+    'https://baijiahao.baidu.com.evil.test/s?id=' + id,
+    'https://www.toutiao.com/video/' + id + '/',
+    'https://www.toutiao.com/trending/' + id + '/',
+    'https://news.baidu.com/search?word=天气',
+  ])
+    assert.equal(articleURL(url), null)
+})
