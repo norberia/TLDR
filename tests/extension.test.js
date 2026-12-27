@@ -35,7 +35,7 @@ test(
     await writeFile(join(dir, 'manifest.json'), JSON.stringify(manifest))
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
-    executablePath: process.env.TLDR_BROWSER,
+      executablePath: process.env.TLDR_BROWSER,
       headless: true,
       args: ['--disable-extensions-except=' + dir, '--load-extension=' + dir],
     })
@@ -102,7 +102,11 @@ test(
     await page.waitForTimeout(100)
     assert.equal(hits.length, 0)
     await page.locator('#one strong').getByText(title).waitFor()
+    await page.locator('#duplicate [data-tldr-mark]').waitFor()
     assert.equal(await page.innerText('#duplicate'), title)
+    assert.equal(await page.locator('[data-tldr-mark]').count(), 2)
+    assert.equal(await page.locator('#one strong [data-tldr-mark]').count(), 1)
+    assert.equal(await page.getAttribute('#one', 'href'), article + '?tracking=x')
     assert.ok((await page.getAttribute('#one', 'title')).includes(original))
     assert.deepEqual(hits, [article])
     assert.equal(calls.length, 2)
@@ -130,6 +134,7 @@ test(
     await page.waitForTimeout(850)
     assert.equal(calls.length, 5)
     assert.equal(await page.innerText('#added'), original)
+    assert.equal(await page.locator('#added [data-tldr-mark]').count(), 0)
     await page.goto('https://news.sina.com.cn/c/doc-direct.shtml')
     await page.locator('h1').getByText(title).waitFor()
     assert.equal(calls.length, 6)
@@ -142,7 +147,59 @@ test(
     }, original)
     await page.waitForTimeout(700)
     assert.equal(await page.innerText('a'), original)
+    assert.equal(await page.locator('a [data-tldr-mark]').count(), 0)
+    assert.equal(await page.locator('h1 [data-tldr-mark]').count(), 1)
     assert.equal(calls.length, 6)
+    await t.test('ten concurrent model calls, then queued titles and cached marks', async () => {
+      const list = 'https://news.sina.com.cn/list/'
+      const html = Array.from(
+        { length: 20 },
+        (_, i) => `<a href="/c/doc-batch${i}.shtml">${original}</a>`,
+      ).join('')
+      await context.route(list, (route) =>
+        route.fulfill({
+          contentType: 'text/html; charset=utf-8',
+          body: `<style>body{font:16px/28px sans-serif}a{display:block;color:#224466;text-decoration:none}</style>${html}`,
+        }),
+      )
+      let active = 0
+      let peak = 0
+      let total = 0
+      let release
+      const gate = new Promise((resolve) => {
+        release = resolve
+      })
+      await context.route('http://127.0.0.1:*/v1/chat/completions', async (route) => {
+        active++
+        total++
+        peak = Math.max(peak, active)
+        await gate
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        active--
+        await route.fulfill({
+          json: {
+            choices: [{ message: { content: JSON.stringify({ title, evidence }) } }],
+          },
+        })
+      })
+      await page.goto(list)
+      try {
+        for (let n = 0; n < 50 && active < 10; n++) await page.waitForTimeout(100)
+        await page.waitForTimeout(100)
+        assert.equal(active, 10)
+        assert.equal(total, 10)
+        assert.equal(await page.locator('[data-tldr-mark]').count(), 0)
+      } finally {
+        release()
+      }
+      await page.locator('[data-tldr-mark]').nth(19).waitFor()
+      assert.equal(peak, 10)
+      assert.equal(total, 20)
+      await page.reload()
+      await page.locator('[data-tldr-mark]').nth(19).waitFor()
+      assert.equal(total, 20)
+      assert.equal(await page.locator('[data-tldr-mark]').count(), 20)
+    })
     await page.goto(origin + '/options.html')
     await page.waitForFunction(() => document.querySelector('#model').value === 'fixture')
     await page.fill('#base', 'https://other.example/v1')

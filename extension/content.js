@@ -31,6 +31,7 @@ function urlOf(node) {
 }
 
 let version
+const MAX_CONCURRENT = 10
 let active = 0
 const entries = new Map()
 const visible = new Set()
@@ -59,8 +60,35 @@ function schedule(link) {
   }, 350)
 }
 
+// An inline mark keeps even truncated titles identifiable. It contains no
+// text, so selecting the headline still copies only the actual headline.
+function markTitle(node) {
+  const mark = document.createElement('span')
+  mark.setAttribute('data-tldr-mark', '')
+  mark.setAttribute('role', 'img')
+  mark.setAttribute('aria-label', 'TLDR 已改写')
+  const line = 'linear-gradient(#cdff96, #cdff96)'
+  mark.style.cssText = `
+    all: initial !important;
+    display: inline-block !important;
+    width: clamp(12px, .92em, 18px) !important;
+    height: clamp(12px, .92em, 18px) !important;
+    font-size: inherit !important;
+    vertical-align: -.06em !important;
+    margin-right: .28em !important;
+    border-radius: 24% !important;
+    background: ${line} center 24% / 66% 12% no-repeat,
+                ${line} center 50% / 46% 12% no-repeat,
+                ${line} center 76% / 25% 12% no-repeat #155844 !important;
+    pointer-events: none !important;
+    user-select: none !important;
+  `
+  node.before(mark)
+  return mark
+}
+
 function drain() {
-  while (!document.hidden && active < 2 && queue.size) {
+  while (!document.hidden && active < MAX_CONCURRENT && queue.size) {
     const link = queue.values().next().value
     queue.delete(link)
     const item = entries.get(link)
@@ -80,6 +108,7 @@ function drain() {
           return
         item.rendered = item.original.replace(item.original.trim(), () => result.title)
         item.node.data = item.rendered
+        item.mark = markTitle(item.node)
         link.title = 'TLDR · 原标题：' + item.original.trim() + '\n正文依据：' + result.evidence
       })
       .catch(() => {})
@@ -97,6 +126,7 @@ function forget(link, item) {
   queue.delete(link)
   visible.delete(link)
   if (item.rendered) {
+    item.mark?.remove()
     if (item.node.data === item.rendered) item.node.data = item.original
     if (item.tooltip === null) link.removeAttribute('title')
     else link.title = item.tooltip
