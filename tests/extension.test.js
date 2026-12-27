@@ -172,8 +172,11 @@ test(
       await context.route('http://127.0.0.1:*/v1/chat/completions', async (route) => {
         active++
         total++
+        const position = total
         peak = Math.max(peak, active)
         await gate
+        if (position > 1 && position <= 10)
+          await page.locator('a').last().locator('[data-tldr-mark]').waitFor()
         await new Promise((resolve) => setTimeout(resolve, 100))
         active--
         await route.fulfill({
@@ -186,6 +189,7 @@ test(
       try {
         for (let n = 0; n < 50 && active < 10; n++) await page.waitForTimeout(100)
         await page.waitForTimeout(100)
+        await page.locator('a').last().hover()
         assert.equal(active, 10)
         assert.equal(total, 10)
         assert.equal(await page.locator('[data-tldr-mark]').count(), 0)
@@ -193,6 +197,7 @@ test(
         release()
       }
       await page.locator('[data-tldr-mark]').nth(19).waitFor()
+      assert.ok(hits.filter((url) => url.includes('doc-batch'))[10].endsWith('doc-batch19.shtml'))
       assert.equal(peak, 10)
       assert.equal(total, 20)
       await page.reload()
@@ -200,6 +205,72 @@ test(
       assert.equal(total, 20)
       assert.equal(await page.locator('[data-tldr-mark]').count(), 20)
     })
+    await t.test('a temporary provider error does not discard later scroll results', async () => {
+      const list = 'https://news.sina.com.cn/scroll/'
+      await context.route(list, (route) =>
+        route.fulfill({
+          contentType: 'text/html; charset=utf-8',
+          body: `<a href="https://www.163.com/dy/article/FAIL.html">${original}</a>
+          <div style="height:3000px"></div><section></section>`,
+        }),
+      )
+      let requests = 0
+      await context.route('http://127.0.0.1:*/v1/chat/completions', async (route) => {
+        requests++
+        if (requests === 1) return route.fulfill({ status: 503 })
+        return route.fulfill({
+          json: { choices: [{ message: { content: JSON.stringify({ title, evidence }) } }] },
+        })
+      })
+      await page.goto(list)
+      for (let i = 0; i < 40 && !requests; i++) await page.waitForTimeout(50)
+      assert.equal(requests, 1)
+      await page.evaluate((original) => {
+        document.querySelector('section').innerHTML =
+          `<h3><a href="//www.163.com/dy/article/LATER.html">${original}</a></h3>`
+      }, original)
+      await page.locator('h3').scrollIntoViewIfNeeded()
+      await page.locator('h3 [data-tldr-mark]').waitFor({ timeout: 3000 })
+      assert.equal(requests, 2)
+      await page.locator('a').first().scrollIntoViewIfNeeded()
+      await page.locator('a').first().locator('[data-tldr-mark]').waitFor()
+      assert.equal(requests, 3)
+    })
+    await t.test(
+      'rate limiting resumes visible stories and hover respects Retry-After',
+      async () => {
+        const list = 'https://news.sina.com.cn/limited/'
+        await context.route(list, (route) =>
+          route.fulfill({
+            contentType: 'text/html; charset=utf-8',
+            body: `<a href="https://www.163.com/dy/article/LIMITED.html">${original}</a>`,
+          }),
+        )
+        const times = []
+        await context.route('http://127.0.0.1:*/v1/chat/completions', async (route) => {
+          times.push(Date.now())
+          if (times.length === 1)
+            return route.fulfill({ status: 429, headers: { 'Retry-After': '1' } })
+          return route.fulfill({
+            json: { choices: [{ message: { content: JSON.stringify({ title, evidence }) } }] },
+          })
+        })
+        await page.goto(list)
+        for (let i = 0; i < 40 && !times.length; i++) await page.waitForTimeout(50)
+        assert.equal(times.length, 1)
+        await page.waitForTimeout(100)
+        await page.evaluate((original) => {
+          document.body.insertAdjacentHTML(
+            'beforeend',
+            `<a href="https://www.163.com/dy/article/DEFERRED.html"><b>${original}</b></a>`,
+          )
+        }, original)
+        await page.locator('b').hover()
+        await page.locator('[data-tldr-mark]').nth(1).waitFor()
+        assert.equal(times.length, 3)
+        assert.ok(times[1] - times[0] >= 990)
+      },
+    )
     await page.goto(origin + '/options.html')
     await page.waitForFunction(() => document.querySelector('#model').value === 'fixture')
     await page.fill('#base', 'https://other.example/v1')

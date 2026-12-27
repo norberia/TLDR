@@ -79,7 +79,12 @@ export async function generate(config, body) {
       ],
     }),
   })
-  if (!response.ok) throw Error('模型请求失败（HTTP ' + response.status + '）')
+  if (!response.ok) {
+    const error = Error('模型请求失败（HTTP ' + response.status + '）')
+    error.status = response.status
+    error.retryAfter = response.headers.get('Retry-After')
+    throw error
+  }
   const data = await response.json()
   try {
     return validate(data.choices[0].message.content, body)

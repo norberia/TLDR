@@ -36,6 +36,7 @@ let active = 0
 const entries = new Map()
 const visible = new Set()
 const queue = new Set()
+let priorityLink = null
 const observer = new IntersectionObserver((records) => {
   for (const record of records) {
     const link = record.target
@@ -43,6 +44,7 @@ const observer = new IntersectionObserver((records) => {
       visible.add(link)
       schedule(link)
     } else {
+      if (priorityLink === link) priorityLink = null
       visible.delete(link)
       queue.delete(link)
       clearTimeout(entries.get(link)?.timer)
@@ -54,11 +56,39 @@ function schedule(link) {
   const item = entries.get(link)
   if (!version || !item || item.started || document.hidden || !visible.has(link)) return
   clearTimeout(item.timer)
-  item.timer = setTimeout(() => {
-    queue.add(link)
-    drain()
-  }, 350)
+  const wait = Math.max(priorityLink === link ? 0 : 350, (item.retryAt || 0) - Date.now())
+  item.timer = setTimeout(
+    () => {
+      if (entries.get(link) !== item || !visible.has(link)) return
+      queue.add(link)
+      drain()
+    },
+    Math.min(wait, 2147483647),
+  )
 }
+
+// Delegate to support stories appended by infinite scroll, including a
+// thumbnail linking to the same article as its separate headline.
+function prioritize(event) {
+  if (!event.isTrusted) return
+  let link = event.target.closest?.('a,' + headingSelector)
+  if (!link || document.hidden) return
+  if (!entries.has(link)) {
+    const url = urlOf(link)
+    if (!url) return
+    link = [...visible].find((candidate) => entries.get(candidate)?.url === url)
+  }
+  const item = entries.get(link)
+  if (!item || item.started) return
+  priorityLink = link
+  if (!visible.has(link) || item.retryAt > Date.now()) return
+  clearTimeout(item.timer)
+  queue.add(link)
+  drain()
+}
+
+document.addEventListener('pointerover', prioritize, true)
+document.addEventListener('focusin', prioritize, true)
 
 // An inline mark keeps even truncated titles identifiable. It contains no
 // text, so selecting the headline still copies only the actual headline.
@@ -89,7 +119,7 @@ function markTitle(node) {
 
 function drain() {
   while (!document.hidden && active < MAX_CONCURRENT && queue.size) {
-    const link = queue.values().next().value
+    const link = queue.has(priorityLink) ? priorityLink : queue.values().next().value
     queue.delete(link)
     const item = entries.get(link)
     if (!item || item.started || !visible.has(link) || !link.isConnected) continue
@@ -106,6 +136,15 @@ function drain() {
           item.node.data !== item.original
         )
           return
+        if (result.retryAt) {
+          // Cooldown skips did not send a request. Only count real attempts.
+          if (result.attempted && item.retried) return
+          if (result.attempted) item.retried = true
+          item.retryAt = result.retryAt
+          item.started = false
+          schedule(link)
+          return
+        }
         item.rendered = item.original.replace(item.original.trim(), () => result.title)
         item.node.data = item.rendered
         item.mark = markTitle(item.node)
@@ -120,6 +159,7 @@ function drain() {
 }
 
 function forget(link, item) {
+  if (priorityLink === link) priorityLink = null
   observer.unobserve(link)
   clearTimeout(item.timer)
   entries.delete(link)

@@ -6,7 +6,13 @@ const ready = local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
 chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage())
 
 const pending = new Map()
-let unavailableUntil = 0
+let pausedUntil = 0
+
+function rateLimitDeadline(value) {
+  const now = Date.now()
+  const deadline = /^\d+$/.test(value) ? now + Number(value) * 1000 : Date.parse(value)
+  return Number.isFinite(deadline) ? Math.max(now + 1000, deadline) : now + 5000
+}
 const ttl = 24 * 3600 * 1000
 let writes = Promise.resolve()
 function remember(url, result, version) {
@@ -40,6 +46,9 @@ async function fetchBody(url, sender) {
     referrerPolicy: 'no-referrer',
     signal: AbortSignal.timeout(10000),
   })
+  if (response.status === 408 || response.status >= 500) {
+    throw Object.assign(new Error('Article temporarily unavailable'), { transient: true })
+  }
   if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) return null
   const bytes = await response.arrayBuffer()
   if (bytes.byteLength > 4_000_000) return null
@@ -56,16 +65,32 @@ async function fetchBody(url, sender) {
 }
 
 async function read(url, sender, config) {
-  const body = await fetchBody(url, sender)
+  let body
+  try {
+    body = await fetchBody(url, sender)
+  } catch (error) {
+    if (error.transient || error.name === 'TimeoutError')
+      return { retryAt: Date.now() + 2000, attempted: true }
+    return null
+  }
   if (!body || (await local.get('config')).config?.version !== config.version) return null
-  if (Date.now() < unavailableUntil) return null
+  if (Date.now() < pausedUntil) return { retryAt: pausedUntil, attempted: false }
   let result
   try {
     result = await generate(config, body)
-  } catch {
-    // Pause the queue if the service is offline, rate limited or rejects the key.
-    if ((await local.get('config')).config?.version === config.version) {
-      unavailableUntil = Date.now() + 60000
+  } catch (error) {
+    if ((await local.get('config')).config?.version !== config.version) return null
+    if ([401, 402, 403].includes(error.status)) {
+      pausedUntil = Math.max(pausedUntil, Date.now() + 60000)
+      return null
+    }
+    if (error.status === 429) {
+      pausedUntil = Math.max(pausedUntil, rateLimitDeadline(error.retryAfter))
+      return { retryAt: pausedUntil, attempted: true }
+    }
+    // A single timeout or upstream error must not disable unrelated stories.
+    if (error.status === 408 || error.status >= 500 || !error.status) {
+      return { retryAt: Date.now() + 1500, attempted: true }
     }
     return null
   }
@@ -82,7 +107,7 @@ async function handle(message, sender) {
   const { cache } = await local.get('cache')
   const hit = cache?.[url]
   if (hit?.version === config.version && Date.now() - hit.time < ttl) return hit.result
-  if (Date.now() < unavailableUntil) return null
+  if (Date.now() < pausedUntil) return { retryAt: pausedUntil, attempted: false }
   const key = config.version + url
   if (!pending.has(key)) {
     pending.set(
@@ -101,7 +126,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== 'local' || !changes.config) return
-  unavailableUntil = 0
+  pausedUntil = 0
   for (const tab of await chrome.tabs.query({})) {
     chrome.tabs.sendMessage(tab.id, { type: 'refresh' }).catch(() => {})
   }
