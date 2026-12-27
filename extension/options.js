@@ -128,6 +128,7 @@ async function run(testing) {
   }
   output.className = ''
   try {
+    if (!next.key) throw Error(msg('keyRequired'))
     if (!next.model) throw Error(msg('required'))
     const url = endpoint(next.base)
     const pattern = url.protocol + '//' + url.hostname + '/*'

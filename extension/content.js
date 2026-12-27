@@ -301,8 +301,9 @@ function inspect(link) {
       : 0
     if (
       s.length >= 6 &&
-      s.length <= 100 &&
-      /[\u3400-\u9fff]/.test(s) &&
+      s.length <= 180 &&
+      !/^(?:read more|learn more|continue reading|view article|full story|show more)$/i.test(s) &&
+      /[\p{Script=Han}a-z]/iu.test(s) &&
       !node.parentElement.closest('script,style,svg,[hidden],.summary,.description') &&
       (score > priority || (score === priority && best.data.trim().length < s.length))
     ) {

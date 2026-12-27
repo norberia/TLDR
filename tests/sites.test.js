@@ -27,6 +27,18 @@ test('new site adapters on offline page fixtures', { timeout: 40000 }, async (t)
     '城市绿道周五恢复通行',
     '地铁周末增加夜间班次',
   ]
+  const english = await worker.evaluate(() => chrome.i18n.getMessage('language') === 'en')
+  const headlines = english
+    ? [
+        'Library closed for repairs on Saturday',
+        'Riverside Park opens for free on Sunday',
+        'Two more intercity trains next week',
+        'Community plans a new playroom',
+        'Bicycle service extends operating hours',
+        'City trail reopens Friday',
+        'Extra night trains this weekend',
+      ]
+    : content
   const ids = content.map((_, i) => '188568266505989720' + i)
   const original = '最新消息！这件事大家都得知道'
   const paragraph =
@@ -42,9 +54,10 @@ test('new site adapters on offline page fixtures', { timeout: 40000 }, async (t)
     if (url === 'https://www.sohu.com/test-model/chat/completions') {
       const body = request.postDataJSON().messages[1].content
       prompts.push(body)
-      const title = content.find((text) => body.includes(text))
+      const evidence = content.find((text) => body.includes(text))
+      const title = headlines[content.indexOf(evidence)]
       return route.fulfill({
-        json: { choices: [{ message: { content: JSON.stringify({ title, evidence: title }) } }] },
+        json: { choices: [{ message: { content: JSON.stringify({ title, evidence }) } }] },
       })
     }
     requests.push(url)
@@ -112,7 +125,7 @@ test('new site adapters on offline page fixtures', { timeout: 40000 }, async (t)
     chrome.storage.local.set({
       config: {
         base: 'https://www.sohu.com/test-model',
-        key: '',
+        key: 'fixture-only',
         model: 'fixture',
         version: 'test',
       },
@@ -124,9 +137,9 @@ test('new site adapters on offline page fixtures', { timeout: 40000 }, async (t)
     await page.goto(baidu)
     await page.locator('[data-tldr-mark]').nth(2).waitFor()
     assert.deepEqual(await page.locator('a').allTextContents(), [
-      content[0],
-      content[1],
-      content[0],
+      headlines[0],
+      headlines[1],
+      headlines[0],
       '仅供搜索的热门话题',
     ])
     assert.equal(prompts.length, 2)
@@ -136,7 +149,7 @@ test('new site adapters on offline page fixtures', { timeout: 40000 }, async (t)
   await t.test('Baijiahao direct article uses its own body, not a cached sibling', async () => {
     await page.goto(bj + ids[2] + '&for=pc')
     await page.locator('#header > div:first-child [data-tldr-mark]').waitFor()
-    assert.equal(await page.innerText('#header > div:first-child'), content[2])
+    assert.equal(await page.innerText('#header > div:first-child'), headlines[2])
     assert.equal(await page.innerText('#header p'), '测试发布者')
     assert.equal(prompts[2], content[2] + '\n' + paragraph)
     assert.ok(prompts.includes(content[0] + '\n' + paragraph))
@@ -151,7 +164,7 @@ test('new site adapters on offline page fixtures', { timeout: 40000 }, async (t)
       await page.locator('#feed [data-tldr-mark]').nth(2).waitFor()
       assert.equal(peak, 2)
       assert.equal(await page.locator('iframe').count(), 0)
-      assert.deepEqual(await page.locator('a.title').allTextContents(), content.slice(3, 6))
+      assert.deepEqual(await page.locator('a.title').allTextContents(), headlines.slice(3, 6))
       assert.equal(prompts.length, 6)
       assert.equal(requests.filter((url) => url.includes('/video/')).length, 0)
       await page.reload()
@@ -162,7 +175,7 @@ test('new site adapters on offline page fixtures', { timeout: 40000 }, async (t)
   await t.test('Toutiao direct title waits for dynamically inserted paragraphs', async () => {
     await page.goto(tt + 'article/' + ids[6] + '/')
     await page.locator('h1 [data-tldr-mark]').waitFor()
-    assert.equal(await page.innerText('h1'), content[6])
+    assert.equal(await page.innerText('h1'), headlines[6])
     assert.equal(requests.filter((url) => url.includes(ids[6])).length, 1)
   })
   await t.test(
@@ -181,7 +194,7 @@ test('new site adapters on offline page fixtures', { timeout: 40000 }, async (t)
   await t.test('legacy Baijiahao h1 and text wrappers still work', async () => {
     await page.goto(bj + ids[3])
     await page.locator('h1 [data-tldr-mark]').waitFor()
-    assert.equal(await page.innerText('h1'), content[3])
+    assert.equal(await page.innerText('h1'), headlines[3])
     assert.equal(prompts.at(-1), content[3] + '\n' + paragraph)
   })
 })

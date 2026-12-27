@@ -8,9 +8,7 @@ const news = 'https://news.sina.com.cn/'
 const article = new URL('c/doc-tldr-fixture.shtml', news).href
 const home = 'https://x.com/home'
 const model = 'https://www.sohu.com/tldr-fixture'
-const title = '上海明天预计降温12℃，最低气温5℃'
 const evidence = '市气象台预计，上海明天平均气温将下降12℃，最低气温为5℃。'
-const answer = '工作人员在末班车上找到了作者的行李箱。'
 const ending = 'The station staff found my suitcase on the last train.'
 const original = 'I was looking for my suitcase all morning. What happened next surprised me. (1/2)'
 const css =
@@ -37,6 +35,13 @@ export async function openBrowser(dir, executablePath, headed) {
       (await ctx.waitForEvent('serviceworker', {
         predicate: (w) => w.url().endsWith('/worker.js'),
       }))
+    const english = await worker.evaluate(() => chrome.i18n.getMessage('language') === 'en')
+    const title = english
+      ? 'Shanghai expects a 12°C drop tomorrow and a low of 5°C'
+      : '上海明天预计降温12℃，最低气温5℃'
+    const answer = english
+      ? 'Staff found the missing suitcase on the last train.'
+      : '工作人员在末班车上找到了作者的行李箱。'
     const site = 'chrome-extension://' + new URL(worker.url()).host
     const errors = []
     const calls = []
@@ -103,7 +108,7 @@ export async function openBrowser(dir, executablePath, headed) {
         assert.ok(current, 'TLDR service worker missing')
         const build = await current.evaluate(
           async ({ base, hash }) => {
-            const config = { base, key: '', model: 'offline', version: hash }
+            const config = { base, key: 'fixture-only', model: 'offline', version: hash }
             await chrome.storage.local.set({ config, cache: {} })
             return {
               hash: globalThis.__tldrDevBuild,

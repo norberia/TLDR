@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { endpoint, validate } from '../extension/model.js'
+import { endpoint, validate, systemPrompt } from '../extension/model.js'
 import '../extension/sites.js'
 
 const evidence = '受冷空气影响，预计明日气温将下降12℃，最低气温为5℃。'
@@ -33,9 +33,15 @@ test('normalizes provider endpoints and requires secure remote hosts', () => {
   for (const base of ['https://example.org/v1/', 'https://example.org/v1/chat/completions']) {
     assert.equal(endpoint(base).href, 'https://example.org/v1/chat/completions')
   }
-  assert.equal(endpoint('http://localhost:11434/v1').port, '11434')
   for (const base of [
     'http://example.org',
+    'http://localhost:11434/v1',
+    'http://127.0.0.1/v1',
+    'https://localhost/',
+    'https://127.0.0.1',
+    'https://[::1]',
+    'https://192.168.1.9/v1',
+    'https://model.local',
     'file:///tmp',
     'https://a:b@example.org',
     'https://example.org/?key=test',
@@ -85,4 +91,37 @@ test('Toutiao and Baijiahao keep complete identifiers without tracking parameter
     'https://news.baidu.com/search?word=天气',
   ])
     assert.equal(articleURL(url), null)
+})
+
+test('target language follows UI, while source evidence stays verbatim', () => {
+  for (const kind of ['post', 'news']) {
+    assert.match(systemPrompt(kind, 'en'), /title in English/)
+    assert.match(systemPrompt(kind, 'zh-CN'), /title in Simplified Chinese/)
+    assert.match(systemPrompt(kind, 'zh-TW'), /title in Traditional Chinese/)
+  }
+  const translation = (title, evidence, lang) =>
+    validate(JSON.stringify({ title, evidence }), evidence, lang)
+  const en = 'The forecast calls for a 12°C drop tomorrow, with a low of 5°C.'
+  assert.ok(
+    translation('Temperatures will fall by 12°C tomorrow, with a low of 5°C', evidence, 'en'),
+  )
+  assert.ok(translation('预计明天降温12℃，最低气温5℃', en, 'zh-CN'))
+  assert.ok(translation('預計明天降溫12℃，最低氣溫5℃', en, 'zh-TW'))
+  assert.ok(translation('The forecast low is -12°C', '天气预报显示最低气温为零下12℃。', 'en'))
+  assert.equal(translation('Temperatures will fall to 12°C tomorrow', evidence, 'en'), null)
+  assert.equal(translation('Tomorrow will be −12°C', evidence, 'en'), null)
+  assert.equal(translation('明天最低气温12℃', en, 'zh-CN'), null)
+  assert.equal(translation('明日降温12℃', evidence, 'en'), null)
+  assert.equal(translation('Expect a cold day', en, 'zh-CN'), null)
+  assert.equal(
+    validate(JSON.stringify({ title: 'Tomorrow will be colder', evidence: en }), evidence, 'en'),
+    null,
+  )
+})
+test('translated scales and percentage points remain comparable', () => {
+  const evidence = '公司收入达到12亿元，利润率提高2个百分点。'
+  const run = (title) => validate(JSON.stringify({ title, evidence }), evidence, 'en')
+  assert.ok(run('Revenue reached 1.2 billion yuan and margins rose 2 percentage points'))
+  assert.equal(run('Revenue reached 12 billion yuan'), null)
+  assert.equal(run('Margins rose 2%'), null)
 })

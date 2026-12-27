@@ -3,7 +3,7 @@
     "message": "TLDR · 新聞直說"
   },
   "description": {
-    "message": "用自己的模型閱讀內文、改寫新聞標題，將 X 上的中英文長文與串文濃縮成一句話。"
+    "message": "用瀏覽器的介面語言改寫新聞標題、摘要 X 貼文。"
   },
   "title": {
     "message": "TLDR · 支援的網站與模型設定"
@@ -18,7 +18,7 @@
     "message": "支援的網站"
   },
   "intro": {
-    "message": "設定模型後，TLDR 會改寫新聞標題，也會把 X 上的中英文長文與串文濃縮成一句中文。點「原文」可還原貼文。"
+    "message": "新聞標題和 X 摘要會跟隨瀏覽器語言。"
   },
   "settings": {
     "message": "模型設定"
@@ -31,9 +31,6 @@
   },
   "key": {
     "message": "API 金鑰"
-  },
-  "optional": {
-    "message": "本機模型可留空"
   },
   "model": {
     "message": "模型名稱"
@@ -48,7 +45,7 @@
     "message": "儲存"
   },
   "privacy": {
-    "message": "金鑰僅儲存在此瀏覽器的擴充功能中。新聞內文和符合條件的 X 貼文會傳送至你指定的模型服務，可能產生費用。測試只會傳送一段範例新聞。"
+    "message": "API 金鑰只會傳送給你選擇的服務商。"
   },
   "noUsage": {
     "message": "未收到用量資料"
@@ -149,7 +146,7 @@
     "message": "請檢查 API 網址、網路與服務狀態。"
   },
   "invalidUrl": {
-    "message": "請使用 HTTPS 或本機 HTTP 網址，不含密碼和查詢參數。"
+    "message": "請填寫服務商的 HTTPS 網址。"
   },
   "httpError": {
     "message": "模型請求失敗（HTTP $arg1$）",
@@ -227,5 +224,8 @@
   },
   "language": {
     "message": "zh-TW"
+  },
+  "keyRequired": {
+    "message": "請填寫 API 金鑰。"
   }
 }

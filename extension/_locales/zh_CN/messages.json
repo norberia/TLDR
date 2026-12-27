@@ -3,7 +3,7 @@
     "message": "TLDR · 新闻直说"
   },
   "description": {
-    "message": "用自己的模型读正文、改写新闻标题，把 X 上的中英文长帖和串帖总结成一句话。"
+    "message": "用浏览器的界面语言改写新闻标题、总结 X 帖子。"
   },
   "title": {
     "message": "TLDR · 支持的站点与模型设置"
@@ -18,7 +18,7 @@
     "message": "支持的站点"
   },
   "intro": {
-    "message": "配置模型后，TLDR 会改写新闻标题，也会把 X 上的中英文长帖和串帖总结成一句中文。点「原文」可还原帖子。"
+    "message": "新闻标题和 X 摘要跟随浏览器语言。"
   },
   "settings": {
     "message": "模型设置"
@@ -31,9 +31,6 @@
   },
   "key": {
     "message": "API Key"
-  },
-  "optional": {
-    "message": "本地模型可留空"
   },
   "model": {
     "message": "模型名称"
@@ -48,7 +45,7 @@
     "message": "保存"
   },
   "privacy": {
-    "message": "密钥仅保存在此浏览器的扩展存储中。新闻正文和符合条件的 X 帖子会发送到你指定的模型接口，可能产生费用。测试只发送一段示例新闻。"
+    "message": "API 密钥仅发送给你选择的服务商。"
   },
   "noUsage": {
     "message": "接口未返回用量"
@@ -149,7 +146,7 @@
     "message": "请检查接口地址、网络和服务状态。"
   },
   "invalidUrl": {
-    "message": "请使用 HTTPS 或本机 HTTP 地址，不含密码和查询参数。"
+    "message": "请填写服务商的 HTTPS 地址。"
   },
   "httpError": {
     "message": "模型请求失败（HTTP $arg1$）",
@@ -227,5 +224,8 @@
   },
   "language": {
     "message": "zh-CN"
+  },
+  "keyRequired": {
+    "message": "请填写 API 密钥。"
   }
 }

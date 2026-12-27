@@ -3,7 +3,7 @@
     "message": "TLDR · News in Brief"
   },
   "description": {
-    "message": "Use your own model to rewrite news headlines and summarize Chinese and English X posts in Chinese."
+    "message": "Rewrite news headlines and summarize X posts in your browser language."
   },
   "title": {
     "message": "TLDR · Sites and model settings"
@@ -18,7 +18,7 @@
     "message": "Supported sites"
   },
   "intro": {
-    "message": "TLDR rewrites headlines and summarizes long posts and threads on X in Chinese. Select “Original” to see the post again."
+    "message": "Headlines and X summaries follow your browser language."
   },
   "settings": {
     "message": "Model settings"
@@ -31,9 +31,6 @@
   },
   "key": {
     "message": "API key"
-  },
-  "optional": {
-    "message": "Optional for local models"
   },
   "model": {
     "message": "Model name"
@@ -48,7 +45,7 @@
     "message": "Save"
   },
   "privacy": {
-    "message": "Your key stays in this browser’s extension storage. Articles and eligible X posts go to your model provider, which may charge for requests. The connection test sends only a sample article."
+    "message": "Your API key is sent only to your provider."
   },
   "noUsage": {
     "message": "Usage not reported"
@@ -149,7 +146,7 @@
     "message": "Check the API URL, network and service status."
   },
   "invalidUrl": {
-    "message": "Use HTTPS or local HTTP without credentials or query parameters."
+    "message": "Use your provider’s HTTPS URL."
   },
   "httpError": {
     "message": "Model request failed (HTTP $arg1$).",
@@ -227,5 +224,8 @@
   },
   "language": {
     "message": "en"
+  },
+  "keyRequired": {
+    "message": "Enter your API key."
   }
 }

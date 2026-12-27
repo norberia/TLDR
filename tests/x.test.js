@@ -63,7 +63,16 @@ test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
   const ending =
     'The station staff found my suitcase on the last train and returned it to me. (2/2)'
   const evidence = 'The station staff found my suitcase on the last train'
-  const title = '车站工作人员在末班车上找到了作者的行李箱。'
+  const lang = await worker.evaluate(() => chrome.i18n.getMessage('language'))
+  const english = lang === 'en'
+  const target = english
+    ? 'English'
+    : lang === 'zh-TW'
+      ? 'Traditional Chinese'
+      : 'Simplified Chinese'
+  const title = english
+    ? 'Station staff found the author’s suitcase on the last train.'
+    : '车站工作人员在末班车上找到了作者的行李箱。'
   const expanded = 'The library will stay open every Friday evening starting next week.'
   const card = (
     id,
@@ -98,17 +107,26 @@ test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
     const body = messages[1].content
     model.push({ body, auth: req.headers().authorization, prompt: messages[0].content })
     let result = {
-      title: '作者在车站寻找丢失的行李箱。',
+      title: english
+        ? 'The author searched the station for a lost suitcase.'
+        : '作者在车站寻找丢失的行李箱。',
       evidence: 'my missing suitcase at the train station',
     }
     if (body.includes(evidence)) result = { title, evidence }
     if (body.includes('市图书馆'))
       result = {
-        title: '市图书馆下周起每周五延长开放时间。',
+        title: english
+          ? 'The city library will extend Friday hours next week.'
+          : '市图书馆下周起每周五延长开放时间。',
         evidence: '市图书馆将从下周起每周五延长开放时间',
       }
     if (body.includes(expanded))
-      result = { title: '图书馆下周起每周五晚开放。', evidence: expanded }
+      result = {
+        title: english
+          ? 'The library will open on Friday evenings next week.'
+          : '图书馆下周起每周五晚开放。',
+        evidence: expanded,
+      }
     if (body.includes('WAIT')) await new Promise((resolve) => setTimeout(resolve, 500))
     await route.fulfill({
       json: {
@@ -141,7 +159,9 @@ test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
       )
       assert.ok(model.some((call) => call.body === en + '\n\n' + ending))
       assert.ok(
-        model.every((call) => !call.body.includes('QUOTED') && call.prompt.includes('中文')),
+        model.every(
+          (call) => !call.body.includes('QUOTED') && call.prompt.includes('title in ' + target),
+        ),
       )
       assert.deepEqual(unexpected, [])
       if (process.env.X_PREVIEW)

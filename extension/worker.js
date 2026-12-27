@@ -1,6 +1,6 @@
 import './sites.js'
 import './x-thread.js'
-import { generate } from './model.js'
+import { generate, outputLanguage, endpoint } from './model.js'
 
 const local = chrome.storage.local
 const ready = local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
@@ -101,7 +101,7 @@ async function read(url, sender, config) {
     return null
   if (Date.now() < pausedUntil) return { retryAt: pausedUntil, attempted: false }
   const result = await ask(config, body, 'news')
-  if (result?.title) await remember(url, result, config.version)
+  if (result?.title) await remember(outputLanguage() + ':' + url, result, config.version)
   return result
 }
 
@@ -171,7 +171,13 @@ async function handlePost(message, sender, config) {
     'SHA-256',
     new TextEncoder().encode(JSON.stringify(posts)),
   )
-  const key = 'post:' + config.version + ':' + Array.from(new Uint8Array(digest)).join('.')
+  const key =
+    'post:' +
+    outputLanguage() +
+    ':' +
+    config.version +
+    ':' +
+    Array.from(new Uint8Array(digest)).join('.')
   const cached = postCache.get(key)
   if (cached?.expires > Date.now()) return cached.value
   if (Date.now() < pausedUntil) return { retryAt: pausedUntil, attempted: false }
@@ -186,15 +192,22 @@ async function handlePost(message, sender, config) {
 async function handle(message, sender) {
   await ready
   const { config } = await local.get('config')
-  if (message.type === 'status') return config?.version || null
+  if (!config?.key?.trim()) return null
+  try {
+    endpoint(config.base)
+  } catch {
+    return null
+  }
+  if (message.type === 'status') return config.version
   if (message.type === 'post') return handlePost(message, sender, config)
   const url = articleURL(message.url)
   if (!url || !sender.tab || !config || config.version !== message.version) return null
   const { cache } = await local.get('cache')
-  const hit = cache?.[url]
+  const cacheKey = outputLanguage() + ':' + url
+  const hit = cache?.[cacheKey]
   if (hit?.version === config.version && Date.now() - hit.time < ttl) return hit.result
   if (Date.now() < pausedUntil) return { retryAt: pausedUntil, attempted: false }
-  const key = config.version + url
+  const key = config.version + cacheKey
   if (!pending.has(key)) {
     pending.set(
       key,

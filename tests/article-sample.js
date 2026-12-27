@@ -25,7 +25,9 @@ try {
   // Synthetic IDs keep the two tests independent of the extension cache.
   const article = 'https://baijiahao.baidu.com/s?id=100000000000000000'
   const mock = 'https://www.sohu.com/test-model'
-  const replacement = '本地测试标题已替换'
+  const replacement = await worker.evaluate(() =>
+    chrome.i18n.getMessage('language') === 'en' ? 'Offline test headline' : '本地测试标题已替换',
+  )
   const bodies = []
   let sample
   await context.route('**/*', async (route) => {
@@ -69,7 +71,9 @@ try {
   }, raw)
   await worker.evaluate(
     (base) =>
-      chrome.storage.local.set({ config: { base, key: '', model: 'offline', version: 'sample' } }),
+      chrome.storage.local.set({
+        config: { base, key: 'fixture-only', model: 'offline', version: 'sample' },
+      }),
     mock,
   )
   for (const [label, url] of [

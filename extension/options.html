@@ -34,8 +34,15 @@
           placeholder="https://api.openai.com/v1"
           spellcheck="false"
         />
-        <label for="key"><span data-msg="key"></span><small data-msg="optional"></small></label>
-        <input id="key" type="password" autocomplete="off" placeholder="sk-…" spellcheck="false" />
+        <label for="key"><span data-msg="key"></span></label>
+        <input
+          id="key"
+          required
+          type="password"
+          autocomplete="off"
+          placeholder="sk-…"
+          spellcheck="false"
+        />
         <label for="model" data-msg="model"></label>
         <input id="model" required data-placeholder="modelHint" spellcheck="false" />
         <div>

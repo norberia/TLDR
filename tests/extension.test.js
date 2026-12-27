@@ -2,11 +2,7 @@ import { browserPath } from '../scripts/brave.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-import { join } from 'node:path'
-import { cp, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { createServer } from 'node:http'
-import { once } from 'node:events'
+import { resolve } from 'node:path'
 
 test(
   'MV3: settings, lazy news links, grounded titles, cache and fallback',
@@ -14,43 +10,22 @@ test(
   async (t) => {
     const calls = []
     const evidence = '市气象台预计，受冷空气影响，明天全市平均气温将下降12℃，最低气温预计为5℃。'
-    const title = '市气象台预计明天全市平均气温下降12℃'
-    const server = createServer(async (req, res) => {
-      let body = ''
-      for await (const chunk of req) body += chunk
-      calls.push({ url: req.url, auth: req.headers.authorization, data: JSON.parse(body) })
-      const result = { title, evidence }
-      if (body.includes('无效证据')) result.evidence = '完全不存在于文章中的引文'
-      res.writeHead(200, { 'content-type': 'application/json' })
-      res.end(
-        JSON.stringify({
-          usage: { total_tokens: 1250 },
-          choices: [{ message: { content: JSON.stringify(result) } }],
-        }),
-      )
-    })
-    server.listen(0, '127.0.0.1')
-    await once(server, 'listening')
-    t.after(() => server.close())
-    // Pre-grant only the test server in a disposable copy. Headless Chrome
-    // cannot interact with the optional site permission prompt.
-    const dir = await mkdtemp(join(tmpdir(), 'tldr-'))
-    await cp('extension', dir, { recursive: true })
-    const manifest = JSON.parse(await readFile(join(dir, 'manifest.json')))
-    manifest.host_permissions.push('http://127.0.0.1/*')
-    await writeFile(join(dir, 'manifest.json'), JSON.stringify(manifest))
+    const dir = resolve('extension')
+    const modelURL = 'https://www.sohu.com/v1/chat/completions'
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
       executablePath: await browserPath(),
       headless: true,
       args: ['--disable-extensions-except=' + dir, '--load-extension=' + dir],
     })
-    t.after(async () => {
-      await context.close()
-      await rm(dir, { recursive: true })
-    })
+    t.after(() => context.close())
     const worker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'))
     const origin = 'chrome-extension://' + new URL(worker.url()).host
+    const lang = await worker.evaluate(() => chrome.i18n.getMessage('language'))
+    const title =
+      lang === 'en'
+        ? 'Temperatures forecast to fall by 12°C tomorrow'
+        : '市气象台预计明天全市平均气温下降12℃'
     const page = await context.newPage()
     page.setDefaultTimeout(6000)
     page.on('pageerror', (e) => console.error(e))
@@ -59,6 +34,20 @@ test(
     const original = '明天突然减12℃，发生了什么？'
     await context.route('https://**/*', async (route) => {
       const url = route.request().url()
+      if (url === modelURL) {
+        const req = route.request()
+        const data = req.postDataJSON()
+        calls.push({ url: new URL(url).pathname, auth: req.headers().authorization, data })
+        const result = { title, evidence }
+        if (data.messages[1].content.includes('无效证据'))
+          result.evidence = '完全不存在于文章中的引文'
+        return route.fulfill({
+          json: {
+            usage: { total_tokens: 1250 },
+            choices: [{ message: { content: JSON.stringify(result) } }],
+          },
+        })
+      }
       if (url === 'https://news.sina.com.cn/')
         return route.fulfill({
           contentType: 'text/html; charset=utf-8',
@@ -95,7 +84,8 @@ test(
     assert.equal(await page.innerText('#tokens'), '0.000 M')
     const usage = () =>
       worker.evaluate(async () => (await chrome.storage.local.get('dailyUsage')).dailyUsage)
-    await page.fill('#base', 'http://127.0.0.1:' + server.address().port + '/v1')
+    await page.fill('#base', 'https://www.sohu.com/v1')
+    assert.equal(await page.locator('#key').evaluate((el) => el.required), true)
     await page.fill('#key', 'test-only')
     await page.fill('#model', 'fixture')
     await page.click('#test')
@@ -109,6 +99,18 @@ test(
     assert.match(await page.getAttribute('#usage', 'title'), /1,250 (?:tokens|Token)/)
     await page.click('#save')
     await page.getByText(/已保存|已儲存|Saved/).waitFor()
+    await worker.evaluate(async (url) => {
+      const { config } = await chrome.storage.local.get('config')
+      await chrome.storage.local.set({
+        cache: {
+          [url]: {
+            time: Date.now(),
+            version: config.version,
+            result: { title: 'Stale cached output', evidence: 'stale' },
+          },
+        },
+      })
+    }, article)
     await page.goto('https://news.sina.com.cn/')
     await page.waitForTimeout(100)
     assert.equal(hits.length, 0)
@@ -137,6 +139,10 @@ test(
     assert.match(tooltip, /正文依据|內文依據|Source excerpt/)
     assert.deepEqual(hits, [article])
     assert.equal(calls.length, 2)
+    const target =
+      lang === 'en' ? 'English' : lang === 'zh-TW' ? 'Traditional Chinese' : 'Simplified Chinese'
+    assert.ok(calls.every((call) => call.data.messages[0].content.includes('title in ' + target)))
+    assert.ok(tooltip.includes(evidence))
     assert.equal(calls[1].auth, 'Bearer test-only')
     assert.equal(calls[1].url, '/v1/chat/completions')
     assert.equal(calls[1].data.model, 'fixture')
@@ -197,7 +203,7 @@ test(
       const gate = new Promise((resolve) => {
         release = resolve
       })
-      await context.route('http://127.0.0.1:*/v1/chat/completions', async (route) => {
+      await context.route(modelURL, async (route) => {
         active++
         total++
         const position = total
@@ -246,7 +252,7 @@ test(
         }),
       )
       let requests = 0
-      await context.route('http://127.0.0.1:*/v1/chat/completions', async (route) => {
+      await context.route(modelURL, async (route) => {
         requests++
         if (requests === 1) return route.fulfill({ status: 503 })
         return route.fulfill({
@@ -278,7 +284,7 @@ test(
           }),
         )
         const times = []
-        await context.route('http://127.0.0.1:*/v1/chat/completions', async (route) => {
+        await context.route(modelURL, async (route) => {
           times.push(Date.now())
           if (times.length === 1)
             return route.fulfill({ status: 429, headers: { 'Retry-After': '1' } })
@@ -323,6 +329,45 @@ test(
       }),
     )
     await page.getByText('0.000 M').waitFor()
+    await t.test('English source on a supported site keeps its English evidence', async () => {
+      const url = 'https://news.sina.com.cn/c/doc-language.shtml'
+      const quote = 'The city library will reopen on Friday after the repairs are complete.'
+      const expected =
+        lang === 'en'
+          ? 'City library to reopen Friday'
+          : lang === 'zh-TW'
+            ? '市圖書館將於週五重新開放'
+            : '市图书馆将于周五重新开放'
+      await context.route(url, (route) =>
+        route.fulfill({
+          contentType: 'text/html; charset=utf-8',
+          body: `<div id="article"><p>${quote}</p></div>`,
+        }),
+      )
+      await context.route(modelURL, (route) =>
+        route.fulfill({
+          json: {
+            choices: [
+              { message: { content: JSON.stringify({ title: expected, evidence: quote }) } },
+            ],
+          },
+        }),
+      )
+      await page.goto('https://news.sina.com.cn/')
+      await page.evaluate(
+        (url) =>
+          (document.body.innerHTML = `<a href="${url}">What happens next at our library?</a>`),
+        url,
+      )
+      await page.getByText(expected).waitFor()
+      assert.ok((await page.getAttribute('a', 'title')).includes(quote))
+      const keys = await worker.evaluate(async () =>
+        Object.keys((await chrome.storage.local.get('cache')).cache),
+      )
+      assert.ok(keys.includes(lang + ':' + url))
+      await page.goto(origin + '/options.html')
+      await page.waitForFunction(() => document.querySelector('#key').value === 'test-only')
+    })
     await page.fill('#base', 'https://other.example/v1')
     assert.equal(await page.inputValue('#key'), '')
   },
