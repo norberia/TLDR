@@ -30,7 +30,11 @@ function extractBody(root, url) {
         : host === 'www.163.com'
           ? '.post_body, #endText'
           : '#article, .article-body'
-  const source = root.querySelector(selector)
+  // The SSR shell also contains publisher info, comments and footer links.
+  // A selector list alone would pick that outer ancestor first in DOM order.
+  const source = baijia
+    ? root.querySelector('[data-testid="article"]') || root.querySelector(selector)
+    : root.querySelector(selector)
   if (source) {
     const article = source.cloneNode(true)
     for (const node of article.querySelectorAll(
@@ -75,7 +79,7 @@ const headingSelector =
   location.hostname === 'www.toutiao.com'
     ? '.article-content h1'
     : location.hostname === 'baijiahao.baidu.com'
-      ? 'h1, .article-title, [class*="index-module_titleText"], [class*="index-module_title_"]'
+      ? '#ssr-content #header > div:first-child, h1, .article-title, [class*="index-module_titleText"], [class*="index-module_title_"]'
       : 'h1.main-title, .text-title h1, h1.post_title'
 function urlOf(node) {
   return articleURL(node.matches('a') ? node.href : location.href)
@@ -305,7 +309,10 @@ function inspect(link) {
   if (!url || !link.isConnected || link.closest('nav,footer,[contenteditable]')) return
   if (!link.matches('a')) {
     if (location.hostname === 'baijiahao.baidu.com') {
-      const main = document.querySelector('h1') || document.querySelector(headingSelector)
+      const main =
+        document.querySelector('#ssr-content #header > div:first-child') ||
+        document.querySelector('h1') ||
+        document.querySelector(headingSelector)
       if (link !== main || link.closest('aside,[class*="_recommend"],[class*="_related"]')) return
     }
     if (link.closest('a') || !extractBody(document, url)) return

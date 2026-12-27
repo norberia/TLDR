@@ -25,14 +25,14 @@ try {
   const article = 'https://baijiahao.baidu.com/s?id=100000000000000000'
   const mock = 'https://www.sohu.com/test-model'
   const replacement = '本地测试标题已替换'
-  const lengths = []
+  const bodies = []
   let sample
   await context.route('**/*', async (route) => {
     const req = route.request()
     const url = req.url()
     if (url === mock + '/chat/completions' && req.method() === 'POST') {
       const text = req.postDataJSON().messages[1].content
-      lengths.push(text.length)
+      bodies.push(text)
       const result = { title: replacement, evidence: text.trim().slice(0, 180) }
       return route.fulfill({
         json: { choices: [{ message: { content: JSON.stringify(result) } }] },
@@ -75,14 +75,14 @@ try {
     ['百度新闻列表', list],
     ['百家号文章页', article + '2'],
   ]) {
-    const before = lengths.length
+    const before = bodies.length
     await page.goto(url)
     const mark = page.locator('[data-tldr-mark]').first()
     const success = await mark.waitFor({ state: 'attached', timeout: 3500 }).then(
       () => true,
       () => false,
     )
-    const size = lengths[before] || 0
+    const size = bodies[before]?.length || 0
     const applied =
       success &&
       (await mark.evaluate(
@@ -95,7 +95,22 @@ try {
         ? '已提取正文，未完成替换'
         : '未送出正文，请检查样本、标题和正文容器'
     console.log(`${label} · ${size} 字符 · ${detail}`)
-    if (!applied || size < 60 || lengths.length !== before + 1) process.exitCode = 1
+    if (!applied || size < 60 || bodies.length !== before + 1) process.exitCode = 1
+  }
+  // Compare against the saved public article block independently of the
+  // extension's extraction logic. Do not print the user's article.
+  const paragraphs = await page.locator('[data-testid="article"] p').allTextContents()
+  const expected = paragraphs
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .join('\n')
+    .slice(0, 6000)
+  if (expected) {
+    const exact = bodies.length === 2 && bodies.every((body) => body === expected)
+    console.log(
+      `正文核对 · ${paragraphs.length} 段 · ${exact ? '两次提取均与原文一致' : '段落有差异，请检查'}`,
+    )
+    if (!exact) process.exitCode = 1
   }
 } finally {
   await context.close()

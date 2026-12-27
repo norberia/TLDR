@@ -55,6 +55,15 @@ test('new site adapters on offline page fixtures', { timeout: 40000 }, async (t)
       <a href="https://www.baidu.com/s?wd=sample">仅供搜索的热门话题</a>`)
     if (url.startsWith(bj)) {
       const i = ids.indexOf(new URL(url).searchParams.get('id'))
+      if (i === 0 || i === 2)
+        return html(`
+        <div id="ssr-content">
+          <div id="header"><div>${original}<!--title--></div><div><p>测试发布者</p></div></div>
+          <div data-testid="article"><div><p data-source="cke">${content[i]}</p></div>
+            <video></video><div><p>${paragraph}</p></div></div>
+          <aside><div class="index-module_title_more">不应该改写的相关推荐标题</div></aside>
+          <div id="commentModule"><p>用户评论</p></div><footer><p>版权声明</p></footer>
+        </div>`)
       if (i === 1)
         return html(
           `<script type="application/ld+json">${JSON.stringify({ '@type': 'NewsArticle', articleBody: content[i] + paragraph })}</script>`,
@@ -125,8 +134,11 @@ test('new site adapters on offline page fixtures', { timeout: 40000 }, async (t)
   })
   await t.test('Baijiahao direct article uses its own body, not a cached sibling', async () => {
     await page.goto(bj + ids[2] + '&for=pc')
-    await page.locator('h1 [data-tldr-mark]').waitFor()
-    assert.equal(await page.innerText('h1'), content[2])
+    await page.locator('#header > div:first-child [data-tldr-mark]').waitFor()
+    assert.equal(await page.innerText('#header > div:first-child'), content[2])
+    assert.equal(await page.innerText('#header p'), '测试发布者')
+    assert.equal(prompts[2], content[2] + '\n' + paragraph)
+    assert.ok(prompts.includes(content[0] + '\n' + paragraph))
     assert.equal(await page.locator('aside').innerText(), '不应该改写的相关推荐标题')
     assert.equal(await page.locator('[data-tldr-mark]').count(), 1)
     assert.equal(prompts.length, 3)
@@ -165,4 +177,10 @@ test('new site adapters on offline page fixtures', { timeout: 40000 }, async (t)
       assert.equal(prompts.length, before)
     },
   )
+  await t.test('legacy Baijiahao h1 and text wrappers still work', async () => {
+    await page.goto(bj + ids[3])
+    await page.locator('h1 [data-tldr-mark]').waitFor()
+    assert.equal(await page.innerText('h1'), content[3])
+    assert.equal(prompts.at(-1), content[3] + '\n' + paragraph)
+  })
 })
