@@ -79,8 +79,30 @@ button:focus-visible {
   outline: 2px solid #555555;
   outline-offset: 2px;
 }
-form div {
-  margin-top: 6px;
+.key-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#notice {
+  margin-bottom: 16px;
+}
+#notice a {
+  white-space: nowrap;
+}
+#forget,
+#notice a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#forget {
+  flex: none;
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: #626262;
 }
 button {
   flex: 1;

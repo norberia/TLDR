@@ -18,7 +18,7 @@
     "message": "Supported sites"
   },
   "intro": {
-    "message": "Headlines and X summaries follow your browser language."
+    "message": "Results follow your browser language."
   },
   "settings": {
     "message": "Model settings"
@@ -46,6 +46,27 @@
   },
   "privacy": {
     "message": "Your API key is sent only to your provider."
+  },
+  "agree": {
+    "message": "Agree & save"
+  },
+  "disclosure": {
+    "message": "TLDR automatically sends relevant text to your chosen provider for summaries. Usage may incur charges."
+  },
+  "privacyLink": {
+    "message": "Privacy policy"
+  },
+  "keySaved": {
+    "message": "Encrypted on this device"
+  },
+  "forget": {
+    "message": "Remove key"
+  },
+  "forgetPrompt": {
+    "message": "Turn off TLDR and remove your model settings, API key and cached headlines from this browser?"
+  },
+  "storageError": {
+    "message": "Could not access encrypted settings. Please enter your details again."
   },
   "noUsage": {
     "message": "Usage not reported"

@@ -265,10 +265,10 @@ test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
       await show(post + post.replace('id="post710"', 'id="duplicate"'))
       await page.locator('[data-tldr-post]').nth(1).waitFor()
       assert.equal(model.length, before + 1)
-      const keys = await worker.evaluate(async () =>
-        Object.keys(await chrome.storage.local.get(null)).sort(),
-      )
-      assert.deepEqual(keys, ['config', 'dailyUsage'])
+      const stored = await worker.evaluate(() => chrome.storage.local.get(null))
+      assert.deepEqual(Object.keys(stored).sort(), ['cache', 'config', 'dailyUsage'])
+      assert.deepEqual(stored.cache, {})
+      assert.ok(!JSON.stringify(stored).includes(zh))
     },
   )
   await t.test('stale replies never overwrite reused cards', async () => {

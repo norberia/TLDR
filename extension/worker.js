@@ -1,18 +1,15 @@
 import './sites.js'
 import './x-thread.js'
+import { fingerprint, migrateConfig, readConfig, seal, unseal } from './vault.js'
 import { generate, outputLanguage, endpoint } from './model.js'
 
 const local = chrome.storage.local
 const ready = local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
 chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage())
 
-// Remove the retired optional credential on upgrade without changing the model.
-chrome.runtime.onInstalled.addListener(async () => {
-  const { config } = await local.get('config')
-  if (!config || !Object.hasOwn(config, 'xToken')) return
-  delete config.xToken
-  await local.set({ config })
-})
+// Upgrade on worker startup, even if no supported site is open. readConfig
+// retries a failed upgrade before any request can use the old credential.
+ready.then(migrateConfig).catch(() => console.warn(chrome.i18n.getMessage('storageError')))
 
 const pending = new Map()
 let pausedUntil = 0
@@ -40,7 +37,8 @@ function remember(key, result, version) {
     const { config, cache = {} } = await local.get(['config', 'cache'])
     if (config?.version !== version) return
     const time = Date.now()
-    cache[key] = { result, time, version }
+    const encrypted = await seal(`news:${version}:${key}:${time}`, result)
+    cache[key] = { encrypted, time, version }
     const current = Object.entries(cache)
       .filter(([, item]) => time - item.time < ttl && item.version === version)
       .sort((a, b) => b[1].time - a[1].time)
@@ -150,11 +148,7 @@ async function handlePost(posts, sender, config) {
     )
   )
     return null
-  const digest = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(JSON.stringify(posts)),
-  )
-  const key = `post:${outputLanguage()}:${config.version}:${new Uint8Array(digest)}`
+  const key = `post:${outputLanguage()}:${config.version}:${await fingerprint(JSON.stringify(posts))}`
   const cached = postCache.get(key)
   if (cached?.expires > Date.now()) return cached.value
   return requestOnce(key, () => summarize(posts, config, key))
@@ -162,7 +156,7 @@ async function handlePost(posts, sender, config) {
 
 async function handle(message, sender) {
   await ready
-  const { config } = await local.get('config')
+  const config = await readConfig()
   if (!config?.key?.trim()) return null
   try {
     endpoint(config.base)
@@ -175,9 +169,15 @@ async function handle(message, sender) {
   const url = articleURL(message.url)
   if (!url) return null
   const { cache } = await local.get('cache')
-  const cacheKey = outputLanguage() + ':' + url
+  const cacheKey = await fingerprint(outputLanguage() + ':' + url)
   const hit = cache?.[cacheKey]
-  if (hit?.version === config.version && Date.now() - hit.time < ttl) return hit.result
+  if (hit?.version === config.version && Date.now() - hit.time < ttl) {
+    const result = await unseal(
+      `news:${config.version}:${cacheKey}:${hit.time}`,
+      hit.encrypted,
+    ).catch(() => null)
+    if (result) return result
+  }
   return requestOnce(config.version + cacheKey, () => read(url, sender, config, cacheKey))
 }
 

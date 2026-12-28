@@ -90,18 +90,8 @@ test(
     assert.match(await page.getAttribute('#usage', 'title'), /1,250 (?:tokens|Token)/)
     await page.click('#save')
     await page.getByText(/已保存|已儲存|Saved/).waitFor()
-    await worker.evaluate(async (url) => {
-      const { config } = await chrome.storage.local.get('config')
-      await chrome.storage.local.set({
-        cache: {
-          [url]: {
-            time: Date.now(),
-            version: config.version,
-            result: { title: 'Stale cached output', evidence: 'stale' },
-          },
-        },
-      })
-    }, article)
+    assert.equal(await page.inputValue('#key'), '')
+    assert.equal(await page.isVisible('#forget'), true)
     await page.goto('https://news.sina.com.cn/')
     await page.waitForTimeout(100)
     assert.equal(hits.length, 0)
@@ -349,14 +339,21 @@ test(
       )
       await page.getByText(expected).waitFor()
       assert.ok((await page.getAttribute('a', 'title')).includes(quote))
-      const keys = await worker.evaluate(async () =>
-        Object.keys((await chrome.storage.local.get('cache')).cache),
+      const cache = await worker.evaluate(
+        async () => (await chrome.storage.local.get('cache')).cache,
       )
-      assert.ok(keys.includes(lang + ':' + url))
+      assert.ok(Object.keys(cache).length > 0)
+      assert.ok(Object.values(cache).every((entry) => entry.encrypted?.data && !entry.result))
+      for (const value of [url, expected, quote]) assert.ok(!JSON.stringify(cache).includes(value))
       await page.goto(origin + '/options.html')
-      await page.waitForFunction(() => document.querySelector('#key').value === 'test-only')
+      await page.locator('#forget').waitFor()
+      assert.equal(await page.inputValue('#key'), '')
+      assert.equal(await page.locator('#key').evaluate((el) => el.required), false)
     })
+    await page.fill('#base', 'https://www.sohu.com/other-path')
+    assert.equal(await page.locator('#key').evaluate((el) => el.required), true)
     await page.fill('#base', 'https://other.example/v1')
+    assert.equal(await page.locator('#key').evaluate((el) => el.required), true)
     assert.equal(await page.inputValue('#key'), '')
     await t.test(
       'reusing a news link while a request is pending preserves the new headline',

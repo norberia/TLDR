@@ -18,7 +18,7 @@
     "message": "支持的站点"
   },
   "intro": {
-    "message": "新闻标题和 X 摘要跟随浏览器语言。"
+    "message": "改写结果使用浏览器的界面语言。"
   },
   "settings": {
     "message": "模型设置"
@@ -46,6 +46,27 @@
   },
   "privacy": {
     "message": "API 密钥仅发送给你选择的服务商。"
+  },
+  "agree": {
+    "message": "同意并保存"
+  },
+  "disclosure": {
+    "message": "启用后，正文会自动发给所选服务商生成摘要，可能计费。"
+  },
+  "privacyLink": {
+    "message": "隐私政策"
+  },
+  "keySaved": {
+    "message": "已在本机加密保存"
+  },
+  "forget": {
+    "message": "移除密钥"
+  },
+  "forgetPrompt": {
+    "message": "停用 TLDR 并删除本机的模型设置、API 密钥和新闻缓存？"
+  },
+  "storageError": {
+    "message": "无法读写加密设置，请重新填写。"
   },
   "noUsage": {
     "message": "接口未返回用量"

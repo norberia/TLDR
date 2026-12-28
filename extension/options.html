@@ -34,7 +34,10 @@
           placeholder="https://api.openai.com/v1"
           spellcheck="false"
         />
-        <label for="key"><span data-msg="key"></span></label>
+        <section class="key-label">
+          <label for="key" data-msg="key"></label>
+          <button type="button" id="forget" data-msg="forget" hidden></button>
+        </section>
         <input
           id="key"
           required
@@ -45,13 +48,21 @@
         />
         <label for="model" data-msg="model"></label>
         <input id="model" required data-placeholder="modelHint" spellcheck="false" />
+        <p class="note" id="notice">
+          <span data-msg="disclosure"></span>
+          <a
+            href="https://github.com/norberia/TLDR/blob/main/PRIVACY.md"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-msg="privacyLink"
+          ></a>
+        </p>
         <div>
           <button id="test" type="button" data-msg="test"></button
-          ><button id="save" data-msg="save"></button>
+          ><button id="save" data-msg="agree"></button>
         </div>
         <output role="status" aria-live="polite"></output>
       </form>
-      <p class="note" data-msg="privacy"></p>
     </main>
     <script type="module" src="options.js"></script>
   </body>

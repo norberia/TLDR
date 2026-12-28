@@ -18,7 +18,7 @@
     "message": "支援的網站"
   },
   "intro": {
-    "message": "新聞標題和 X 摘要會跟隨瀏覽器語言。"
+    "message": "改寫結果使用瀏覽器的介面語言。"
   },
   "settings": {
     "message": "模型設定"
@@ -46,6 +46,27 @@
   },
   "privacy": {
     "message": "API 金鑰只會傳送給你選擇的服務商。"
+  },
+  "agree": {
+    "message": "同意並儲存"
+  },
+  "disclosure": {
+    "message": "啟用後，內文會自動傳給所選服務商產生摘要，可能收費。"
+  },
+  "privacyLink": {
+    "message": "隱私權政策"
+  },
+  "keySaved": {
+    "message": "已在此裝置加密儲存"
+  },
+  "forget": {
+    "message": "移除金鑰"
+  },
+  "forgetPrompt": {
+    "message": "停用 TLDR 並刪除此裝置的模型設定、API 金鑰和新聞快取？"
+  },
+  "storageError": {
+    "message": "無法讀寫加密設定，請重新填寫。"
   },
   "noUsage": {
     "message": "未收到用量資料"

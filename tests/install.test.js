@@ -23,7 +23,18 @@ test(
       usage: document.querySelector('#usage').title,
     }))
     assert.equal(messages.lang, lang)
-    assert.equal(messages.save, lang === 'en' ? 'Save' : lang === 'zh-TW' ? '儲存' : '保存')
+    const notice = await page.innerText('#notice')
+    assert.doesNotMatch(notice, /\bX\b|Twitter/)
+    assert.match(notice, /charges|计费|收費/)
+    assert.equal(
+      await page.getAttribute('#notice a', 'href'),
+      'https://github.com/norberia/TLDR/blob/main/PRIVACY.md',
+    )
+    assert.equal(await page.isVisible('#forget'), false)
+    assert.equal(
+      messages.save,
+      lang === 'en' ? 'Agree & save' : lang === 'zh-TW' ? '同意並儲存' : '同意并保存',
+    )
     assert.ok(messages.name.startsWith('TLDR') && messages.title.startsWith('TLDR'))
     assert.match(messages.usage, /1,000,000/)
     const requests = []

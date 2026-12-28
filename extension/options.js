@@ -1,3 +1,4 @@
+import { readConfig, saveConfig } from './vault.js'
 import { endpoint, generate } from './model.js'
 import { today, formatMillions } from './usage.js'
 
@@ -95,22 +96,70 @@ for (const pattern of chrome.runtime
 }
 
 const form = document.querySelector('form')
-const { base, key, model, test, save } = form.elements
+const { base, key, model, test, save, forget } = form.elements
 const output = document.querySelector('output')
-let { config } = await chrome.storage.local.get('config')
-for (const field of [base, key, model]) field.value = config?.[field.id] || ''
-// Never silently carry a saved secret over to a different provider.
-base.oninput = () => {
-  if (!config?.key || key.value !== config.key) return
+const notice = document.querySelector('#notice span')
+let saved
+
+// Only reuse an encrypted credential for the exact saved endpoint, including its path.
+function sameEndpoint() {
   try {
-    if (endpoint(base.value).origin === endpoint(config.base).origin) return
+    return saved && endpoint(base.value).href === endpoint(saved.base).href
   } catch {
-    /* The field is being edited. */
+    return false
   }
+}
+
+function updateKeyField() {
+  const reuse = sameEndpoint()
+  key.required = !reuse
+  key.placeholder = reuse ? msg('keySaved') : 'sk-…'
+  save.textContent = msg(reuse ? 'save' : 'agree')
+  notice.textContent = msg(reuse ? 'privacy' : 'disclosure')
+}
+
+function showSettings(config) {
+  // Never repopulate a password field or retain the decrypted key in the form.
+  saved = config && { base: config.base, version: config.version }
+  base.value = config?.base || ''
+  model.value = config?.model || ''
   key.value = ''
+  forget.hidden = !saved
+  updateKeyField()
+}
+
+function storageError() {
+  output.className = 'error'
+  output.value = msg('storageError')
+}
+
+try {
+  showSettings(await readConfig())
+} catch {
+  // Allow removal even if the browser can no longer decrypt the record.
+  forget.hidden = false
+  storageError()
+}
+let typedFor
+key.oninput = () => {
+  typedFor = base.value.trim()
+}
+base.oninput = () => {
+  if (typedFor && typedFor !== base.value.trim()) key.value = ''
+  updateKeyField()
 }
 form.oninput = () => {
   output.value = ''
+}
+forget.onclick = async () => {
+  if (!confirm(msg('forgetPrompt'))) return
+  try {
+    await saveConfig(null)
+    showSettings(null)
+    output.value = ''
+  } catch {
+    storageError()
+  }
 }
 test.onclick = () => run(true)
 form.onsubmit = (event) => {
@@ -128,27 +177,37 @@ async function run(testing) {
   }
   output.className = ''
   try {
-    if (!next.key) throw Error(msg('keyRequired'))
+    if (!next.key && !sameEndpoint()) throw Error(msg('keyRequired'))
     if (!next.model) throw Error(msg('required'))
     const url = endpoint(next.base)
     const pattern = url.protocol + '//' + url.hostname + '/*'
-    for (const el of [base, key, model, test, save]) el.disabled = true
+    for (const el of form.elements) el.disabled = true
     output.value = testing ? msg('testing') : msg('saving')
     if (!(await chrome.permissions.request({ origins: [pattern] }))) throw Error(msg('denied'))
+    if (!next.key) {
+      const current = await readConfig().catch(() => null)
+      if (!current || current.version !== saved.version || current.base !== saved.base)
+        return storageError()
+      next.key = current.key
+    }
     if (testing) {
       const sample = '市气象台预计，受冷空气影响，明天全市平均气温将下降12℃，最低气温预计为5℃。'
       const result = await generate(next, sample)
       if (!result) throw Error(msg('invalidResult'))
       output.value = msg('connected', result.title)
     } else {
-      await chrome.storage.local.set({ config: next, cache: {} })
-      config = next
+      try {
+        await saveConfig(next)
+      } catch {
+        return storageError()
+      }
+      showSettings(next)
       output.value = msg('saved')
     }
   } catch (error) {
     output.className = 'error'
     output.value = error instanceof TypeError ? msg('network') : error.message
   } finally {
-    for (const el of [base, key, model, test, save]) el.disabled = false
+    for (const el of form.elements) el.disabled = false
   }
 }

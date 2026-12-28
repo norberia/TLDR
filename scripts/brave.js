@@ -21,8 +21,8 @@ try {
 }
 
 // All tests use a fresh profile and locally intercepted requests. No managed browser.
-export async function launchBrave(dir = resolve('extension'), options = {}) {
-  const context = await chromium.launchPersistentContext('', {
+export async function launchBrave(dir = resolve('extension'), { profile = '', ...options } = {}) {
+  const context = await chromium.launchPersistentContext(profile, {
     ...options,
     channel: 'chromium',
     executablePath,
