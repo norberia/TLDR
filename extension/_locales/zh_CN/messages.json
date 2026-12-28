@@ -3,7 +3,7 @@
     "message": "TLDR · 新闻直说"
   },
   "description": {
-    "message": "用浏览器的界面语言改写新闻标题、总结 X 帖子。"
+    "message": "根据正文改写新闻标题，用一句话总结 X 长帖和串帖。"
   },
   "title": {
     "message": "TLDR · 支持的站点与模型设置"

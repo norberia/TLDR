@@ -3,7 +3,7 @@
     "message": "TLDR · 新聞直說"
   },
   "description": {
-    "message": "用瀏覽器的介面語言改寫新聞標題、摘要 X 貼文。"
+    "message": "根據內文改寫新聞標題，將 X 長貼文和串文濃縮成一句話。"
   },
   "title": {
     "message": "TLDR · 支援的網站與模型設定"
