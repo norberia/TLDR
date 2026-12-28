@@ -115,7 +115,6 @@ output.error:not(:empty) {
   border-left: 3px solid #111;
   padding-left: 10px;
   font-weight: 600;
-  color: #111111;
 }
 
 #sites {
@@ -154,21 +153,6 @@ output.error:not(:empty) {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-@media (max-width: 420px) {
-  #sites {
-    padding: 0 14px;
-  }
-  #sites li {
-    gap: 12px;
-  }
-  #sites small {
-    display: block;
-    margin: 0;
-  }
-  #sites a {
-    white-space: nowrap;
-  }
-}
 #usage {
   margin-left: auto;
   text-align: right;
@@ -190,6 +174,9 @@ output.error:not(:empty) {
   font-size: 12px;
 }
 @media (max-width: 420px) {
+  #sites {
+    padding: 0 14px;
+  }
   #tokens {
     display: block;
   }

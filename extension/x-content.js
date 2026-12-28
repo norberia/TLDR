@@ -3,11 +3,28 @@
 const cardSelector = 'article[data-testid="tweet"]'
 const textSelector = '[data-testid="tweetText"]'
 const moreSelector = '[data-testid="tweet-text-show-more-link"]'
-const items = new Map()
-const visible = new Set()
-const queue = new Set()
-let version, priority, scanTimer
-let active = 0
+let version, scanTimer
+const queue = createQueue(isCurrent, display)
+
+function samePost(a, b) {
+  return (
+    a?.id === b.id &&
+    a.author === b.author &&
+    a.text === b.text &&
+    a.thread === b.thread &&
+    a.truncated === b.truncated
+  )
+}
+
+function isCurrent(card, item) {
+  if (!allowed()) return false
+  const current = readCard(card)
+  return (
+    current?.node === item.node &&
+    current.more === item.more &&
+    samePost(current.post, item.request.posts[0])
+  )
+}
 
 function allowed() {
   // A timeline article can also appear as an embedded card inside private
@@ -74,7 +91,7 @@ function readCard(card) {
   }
 }
 
-function display(item, result) {
+function display(_card, item, result) {
   const { node, more } = item
   const bar = document.createElement('div')
   bar.dataset.tldrPost = ''
@@ -137,16 +154,6 @@ function display(item, result) {
   item.bar = bar
 }
 
-function remove(card, item) {
-  clearTimeout(item.timer)
-  observer.unobserve(card)
-  queue.delete(card)
-  visible.delete(card)
-  if (priority === card) priority = null
-  item.undo?.()
-  items.delete(card)
-}
-
 function scan() {
   if (!version) return
   const cards = allowed() ? [...document.querySelectorAll(cardSelector)] : []
@@ -157,103 +164,31 @@ function scan() {
     const data = reads[i]
     if (!data) continue
     const { node, post, more } = data
-    if (!post.thread && !post.truncated && !xThread.candidate(post.text)) continue
-    if ((xThread.part(post.text)?.index || 1) > 1) continue
+    if (!xThread.candidate(post)) continue
     const posts = xThread.chain(post, all.slice(i + 1, i + 12))
-    const key = JSON.stringify(posts)
     keep.add(card)
-    const old = items.get(card)
+    const old = queue.items.get(card)
     if (
-      old?.key === key &&
-      old.node === node &&
+      old?.node === node &&
+      old.request.posts.length === posts.length &&
+      posts.every((post, index) => samePost(post, old.request.posts[index])) &&
       old.more === more &&
       (!old.bar || old.bar.isConnected)
     )
       continue
-    if (old) remove(card, old)
-    items.set(card, { node, more, posts, key })
-    observer.observe(card)
+    if (old) queue.remove(card)
+    queue.add(card, { node, more, request: { type: 'post', posts, version } })
   }
-  for (const [card, item] of items) if (!keep.has(card)) remove(card, item)
+  for (const card of queue.items.keys()) if (!keep.has(card)) queue.remove(card)
 }
 
-function schedule(card) {
-  const item = items.get(card)
-  if (!item || item.started || document.hidden || !visible.has(card)) return
-  clearTimeout(item.timer)
-  const delay = Math.max(priority === card ? 0 : 350, (item.retryAt || 0) - Date.now())
-  item.timer = setTimeout(
-    () => {
-      if (items.get(card) !== item || !visible.has(card)) return
-      queue.add(card)
-      drain()
-    },
-    Math.min(delay, 2147483647),
-  )
-}
-function drain() {
-  while (active < 10 && queue.size && !document.hidden && allowed()) {
-    const card = queue.has(priority) ? priority : queue.values().next().value
-    queue.delete(card)
-    const item = items.get(card)
-    if (!item || item.started || !card.isConnected || !visible.has(card)) continue
-    if (JSON.stringify(readCard(card)?.post) !== JSON.stringify(item.posts[0])) continue
-    item.started = true
-    active++
-    chrome.runtime
-      .sendMessage({ type: 'post', version, posts: item.posts })
-      .then((result) => {
-        if (
-          !result ||
-          !allowed() ||
-          items.get(card) !== item ||
-          !card.contains(item.node) ||
-          JSON.stringify(readCard(card)?.post) !== JSON.stringify(item.posts[0])
-        )
-          return
-        if (result.retryAt) {
-          if (result.attempted && item.retried) return
-          if (result.attempted) item.retried = true
-          item.started = false
-          item.retryAt = result.retryAt
-          schedule(card)
-        } else if (result.title) display(item, result)
-      })
-      .catch(() => {})
-      .finally(() => {
-        active--
-        drain()
-      })
-  }
-}
-
-const observer = new IntersectionObserver((records) => {
-  for (const { target: card, isIntersecting } of records) {
-    if (isIntersecting) {
-      visible.add(card)
-      schedule(card)
-    } else {
-      clearTimeout(items.get(card)?.timer)
-      visible.delete(card)
-      queue.delete(card)
-      if (priority === card) priority = null
-    }
-  }
-})
 function prioritize(event) {
-  const card = event.target.closest?.(cardSelector)
-  if (!event.isTrusted || !items.has(card)) return
-  priority = card
-  schedule(card)
+  if (event.isTrusted) queue.prioritize(event.target.closest?.(cardSelector))
 }
 document.addEventListener('pointerover', prioritize, true)
 document.addEventListener('focusin', prioritize, true)
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
-    scan()
-    visible.forEach(schedule)
-    drain()
-  }
+  if (!document.hidden) scan()
 })
 const mutations = new MutationObserver((records) => {
   if (scanTimer) return
@@ -273,9 +208,9 @@ const mutations = new MutationObserver((records) => {
   }, 100)
 })
 async function refresh() {
-  mutations.disconnect()
-  for (const [card, item] of items) remove(card, item)
   version = await chrome.runtime.sendMessage({ type: 'status' })
+  mutations.disconnect()
+  for (const card of queue.items.keys()) queue.remove(card)
   if (!version) return
   mutations.observe(document.body, {
     childList: true,

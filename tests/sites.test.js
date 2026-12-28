@@ -1,19 +1,10 @@
-import { browserPath } from '../scripts/brave.js'
+import { launchBrave } from '../scripts/brave.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright'
-import { resolve } from 'node:path'
 
 test('new site adapters on offline page fixtures', { timeout: 40000 }, async (t) => {
-  const dir = resolve('extension')
-  const context = await chromium.launchPersistentContext('', {
-    channel: 'chromium',
-    executablePath: await browserPath(),
-    headless: true,
-    args: ['--disable-extensions-except=' + dir, '--load-extension=' + dir],
-  })
+  const { context, worker } = await launchBrave()
   t.after(() => context.close())
-  const worker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'))
   // No outside traffic. All documents, frames and model responses are synthetic.
   const baidu = 'https://news.baidu.com/'
   const bj = 'https://baijiahao.baidu.com/s?id='

@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto'
+import { watch } from 'node:fs'
 import { mkdtemp, readFile, readdir, mkdir, writeFile, rename, rm } from 'node:fs/promises'
 import { join, dirname, relative } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { spawnSync } from 'node:child_process'
-import { browserPath } from './brave.js'
-import { openBrowser } from './dev-browser.js'
+import { executablePath, launchBrave } from './brave.js'
+import { verify } from './dev-browser.js'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const source = join(root, 'extension')
@@ -14,8 +15,7 @@ const output = join(root, 'work', 'dev')
 const once = process.argv.includes('--once')
 const headed = process.argv.includes('--headed')
 
-// TLDR is small. Content hashes also catch atomic saves, deletions and edits
-// made while a previous verification was running.
+// A file event can fire more than once for the same save. Verify each snapshot once.
 async function snapshot() {
   const files = new Map()
   const hash = createHash('sha256')
@@ -80,64 +80,58 @@ async function report(data) {
 
 async function main() {
   await mkdir(output, { recursive: true })
-  const executable = await browserPath()
   const dir = await mkdtemp(join(tmpdir(), 'tldr-dev-'))
-  let browser,
-    previous,
-    last,
-    candidate,
-    stop = false,
-    restartOnly = false
+  let browser, previous, last
+  let stop = false
+  // Events during a check resolve the next wait. Idle watchers do no file reads.
+  let pending = Promise.withResolvers()
+  const watcher = once ? null : watch(source, { recursive: true }, () => pending.resolve())
   for (const signal of ['SIGINT', 'SIGTERM'])
     process.on(signal, () => {
       stop = true
+      pending.resolve()
     })
-  console.log('TLDR dev | ' + executable + ' | ' + (once ? 'once' : 'watch') + ' | ' + output)
+  console.log('TLDR dev | ' + executablePath + ' | ' + (once ? 'once' : 'watch') + ' | ' + output)
   try {
     do {
+      if (last) {
+        await pending.promise
+        if (stop) break
+        await sleep(200)
+      }
+      pending = Promise.withResolvers()
       let build
       try {
         build = await snapshot()
-      } catch (err) {
-        if (once || err.code !== 'ENOENT') throw err
-        await sleep(250)
+      } catch (error) {
+        if (once || error.code !== 'ENOENT') throw error
+        pending.resolve() // A file moved mid-snapshot.
         continue
       }
-      if (!once && (candidate !== build.hash || last === build.hash)) {
-        candidate = build.hash
-        await sleep(250)
-        continue
-      }
+      if (last === build.hash) continue
+      const changed = previous
+        ? [...new Set([...build.files.keys(), ...previous.keys()])].filter(
+            (name) => !build.files.has(name) || !previous.get(name)?.equals(build.files.get(name)),
+          )
+        : ['initial']
+      const mode = last ? 'relaunch' : 'launch'
       last = build.hash
-      const changed = [...new Set([...build.files.keys(), ...(previous?.keys() || [])])].filter(
-        (n) => !previous?.get(n)?.equals(build.files.get(n)),
-      )
-      const run = { hash: last, changed: previous ? changed : ['initial'] }
-      console.log('CHECK', last, run.changed.join(', '))
+      const run = { hash: last, changed }
+      console.log('CHECK', last, changed.join(', '))
       await report({ ...run, status: 'checking' })
       try {
+        await browser?.context.close()
+        browser = undefined
         await stage(build, dir, previous)
         previous = build.files
-        let mode = browser ? 'reload' : 'launch'
-        if (browser) {
-          if (!restartOnly) {
-            try {
-              await browser.reload()
-            } catch {
-              restartOnly = true
-              console.log(
-                'Worker did not restart in place. Using fresh disposable browsers for this session.',
-              )
-            }
-          }
-          if (restartOnly) {
-            await browser.close()
-            browser = undefined
-            mode = 'relaunch'
-          }
-        }
-        if (!browser) browser = await openBrowser(dir, executable, headed)
-        const result = await browser.verify(last, output)
+        browser = await launchBrave(dir, {
+          headless: !headed,
+          viewport: { width: 840, height: 1200 },
+          // This watcher closes the browser and removes its staged extension on exit.
+          handleSIGINT: false,
+          handleSIGTERM: false,
+        })
+        const result = await verify(browser, last, output)
         await report({ ...run, ...result, status: 'passed', mode })
         console.log('PASS', last, mode, result.checks.join(', '))
       } catch (err) {
@@ -145,14 +139,16 @@ async function main() {
         await report({ ...run, status: 'failed', error })
         console.error('FAIL', last, error)
         if (once) process.exitCode = 1
-        if (previous === build.files) {
-          await browser?.close()
+      } finally {
+        if (!headed) {
+          await browser?.context.close()
           browser = undefined
         }
       }
     } while (!once && !stop)
   } finally {
-    await browser?.close()
+    watcher?.close()
+    await browser?.context.close()
     await rm(dir, { recursive: true, force: true })
   }
 }

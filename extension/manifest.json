@@ -51,11 +51,11 @@
         "https://news.baidu.com/*",
         "https://baijiahao.baidu.com/s?*"
       ],
-      "js": ["sites.js", "mark.js", "content.js"]
+      "js": ["sites.js", "mark.js", "queue.js", "content.js"]
     },
     {
       "matches": ["https://x.com/*"],
-      "js": ["mark.js", "x-thread.js", "x-content.js"]
+      "js": ["mark.js", "queue.js", "x-thread.js", "x-content.js"]
     }
   ],
   "default_locale": "en"

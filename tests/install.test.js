@@ -1,22 +1,13 @@
-import { browserPath } from '../scripts/brave.js'
+import { launchBrave } from '../scripts/brave.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright'
-import { resolve } from 'node:path'
 
 test(
   'unmodified extension loads and sends no requests before setup',
   { timeout: 30000 },
   async (t) => {
-    const dir = resolve('extension')
-    const context = await chromium.launchPersistentContext('', {
-      channel: 'chromium',
-      executablePath: await browserPath(),
-      headless: true,
-      args: ['--disable-extensions-except=' + dir, '--load-extension=' + dir],
-    })
+    const { context, worker } = await launchBrave()
     t.after(() => context.close())
-    const worker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'))
     const origin = 'chrome-extension://' + new URL(worker.url()).host
     const page = await context.newPage()
     await page.goto(origin + '/options.html')

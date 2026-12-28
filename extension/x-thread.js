@@ -30,12 +30,12 @@ globalThis.xThread = (() => {
     )
   }
 
-  function candidate(text) {
-    const marker = part(text)
-    if (marker && marker.index > 1) return false
+  function candidate({ text, thread, truncated }) {
+    if (part(text)?.index > 1) return false
     const cjk = /[\u3400-\u9fff]/.test(text)
     return (
-      threadHint(text) ||
+      thread ||
+      truncated ||
       (text.length >= 16 && /^(?:卧槽|我靠|震惊|万万没想到)/.test(text)) ||
       text.length >= (cjk ? 90 : 220) ||
       (text.length >= (cjk ? 32 : 80) &&

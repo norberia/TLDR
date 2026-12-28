@@ -1,8 +1,6 @@
-import { browserPath } from '../scripts/brave.js'
+import { launchBrave } from '../scripts/brave.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright'
-import { resolve } from 'node:path'
 import '../extension/x-thread.js'
 
 test('only adjacent ordered parts by the same author are joined', () => {
@@ -17,7 +15,9 @@ test('only adjacent ordered parts by the same author are joined', () => {
   ]) {
     assert.equal(xThread.chain(first, [other, second]).length, 1)
   }
-  assert.equal(xThread.candidate('午饭吃什么？'), false)
+  assert.equal(xThread.candidate({ text: '午饭吃什么？' }), false)
+  assert.equal(xThread.candidate(first), true)
+  assert.equal(xThread.candidate({ ...second, truncated: true }), false)
   assert.deepEqual(xThread.part('Part 1 of 2: What happened'), { index: 1, total: 2 })
   assert.deepEqual(xThread.part('And that was the end (2 of 2)'), { index: 2, total: 2 })
   assert.equal(xThread.threadHint('结果我放评论区了，后续见评论'), true)
@@ -33,15 +33,8 @@ test('open-ended numbering and long threads preserve the final outcome', () => {
 })
 
 test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
-  const dir = resolve('extension')
-  const context = await chromium.launchPersistentContext('', {
-    channel: 'chromium',
-    executablePath: await browserPath(),
-    headless: true,
-    args: ['--disable-extensions-except=' + dir, '--load-extension=' + dir],
-  })
+  const { context, worker } = await launchBrave()
   t.after(() => context.close())
-  const worker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'))
   await worker.evaluate(() =>
     chrome.storage.local.set({
       config: {
@@ -262,6 +255,20 @@ test('X feed in an isolated browser', { timeout: 60000 }, async (t) => {
       assert.ok(model.at(-1).body.includes(expanded))
       assert.deepEqual(unexpected, [])
       assert.ok(model.every((call) => call.auth === 'Bearer model-only'))
+    },
+  )
+  await t.test(
+    'duplicate X cards share one request without persisting posts or summaries',
+    async () => {
+      const before = model.length
+      const post = card(710, 'WAIT ' + zh)
+      await show(post + post.replace('id="post710"', 'id="duplicate"'))
+      await page.locator('[data-tldr-post]').nth(1).waitFor()
+      assert.equal(model.length, before + 1)
+      const keys = await worker.evaluate(async () =>
+        Object.keys(await chrome.storage.local.get(null)).sort(),
+      )
+      assert.deepEqual(keys, ['config', 'dailyUsage'])
     },
   )
   await t.test('stale replies never overwrite reused cards', async () => {

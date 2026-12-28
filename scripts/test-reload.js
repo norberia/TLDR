@@ -40,16 +40,22 @@ try {
   const start = await expectStatus('passed')
   assert.equal(start.mode, 'launch')
   const before = await readFile(join(output, 'settings.png'))
+  const extra = join(extension, 'temporary.txt')
   const css = join(extension, 'options.css')
   const js = join(extension, 'options.js')
   const src = await readFile(js, 'utf8')
   // An editor's atomic rename followed by another file saved in the same burst.
+  await writeFile(extra, 'test deletion')
   await writeFile(css + '.tmp', (await readFile(css, 'utf8')) + '\nbody{background:#ddd}\n')
   await rename(css + '.tmp', css)
   await writeFile(js, src + '\ndocument.querySelector("h1").textContent="Reloaded"\n')
   const edited = await expectStatus('passed')
-  assert.deepEqual(edited.changed.sort(), ['options.css', 'options.js'])
+  assert.equal(edited.mode, 'relaunch')
+  assert.deepEqual(edited.changed.sort(), ['options.css', 'options.js', 'temporary.txt'])
   assert.notDeepEqual(await readFile(join(output, 'settings.png')), before)
+
+  await rm(extra)
+  assert.deepEqual((await expectStatus('passed')).changed, ['temporary.txt'])
 
   await writeFile(js, 'const broken = ;')
   assert.match((await expectStatus('failed')).error, /SyntaxError/)
@@ -64,7 +70,7 @@ try {
   await expectStatus('failed')
   await writeFile(worker, original)
   await expectStatus('passed')
-  console.log('Reload, atomic save, diagnostics, recovery and cleanup verified.')
+  console.log('Reload, atomic save, deletion, diagnostics, recovery and cleanup verified.')
 } finally {
   if (child && child.exitCode === null) {
     child.kill('SIGTERM')

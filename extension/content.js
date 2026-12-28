@@ -18,23 +18,22 @@ const baijiaBody = [
   'article',
 ].join(',')
 
+const bodySelectors = {
+  'baijiahao.baidu.com': baijiaBody,
+  'www.toutiao.com':
+    'article.tt-article-content, .article-content article, article.syl-article-base',
+  'www.sohu.com': '#mp-editor, article.article',
+  'www.163.com': '.post_body, #endText',
+}
+
 function extractBody(root, url) {
   const host = new URL(url).hostname
   const baijia = host === 'baijiahao.baidu.com'
-  const selector = baijia
-    ? baijiaBody
-    : host === 'www.toutiao.com'
-      ? 'article.tt-article-content, .article-content article, article.syl-article-base'
-      : host === 'www.sohu.com'
-        ? '#mp-editor, article.article'
-        : host === 'www.163.com'
-          ? '.post_body, #endText'
-          : '#article, .article-body'
+  const selector = bodySelectors[host] || '#article, .article-body'
   // The SSR shell also contains publisher info, comments and footer links.
   // A selector list alone would pick that outer ancestor first in DOM order.
-  const source = baijia
-    ? root.querySelector('[data-testid="article"]') || root.querySelector(selector)
-    : root.querySelector(selector)
+  const source =
+    (baijia && root.querySelector('[data-testid="article"]')) || root.querySelector(selector)
   if (source) {
     const article = source.cloneNode(true)
     for (const node of article.querySelectorAll(
@@ -86,61 +85,42 @@ function urlOf(node) {
 }
 
 let version
-const MAX_CONCURRENT = 10
-let active = 0
-const entries = new Map()
-const visible = new Set()
-const queue = new Set()
-let priorityLink = null
-const observer = new IntersectionObserver((records) => {
-  for (const record of records) {
-    const link = record.target
-    if (record.isIntersecting) {
-      visible.add(link)
-      schedule(link)
-    } else {
-      if (priorityLink === link) priorityLink = null
-      visible.delete(link)
-      queue.delete(link)
-      clearTimeout(entries.get(link)?.timer)
-    }
-  }
-})
+const queue = createQueue(isCurrent, display)
 
-function schedule(link) {
-  const item = entries.get(link)
-  if (!version || !item || item.started || document.hidden || !visible.has(link)) return
-  clearTimeout(item.timer)
-  const wait = Math.max(priorityLink === link ? 0 : 350, (item.retryAt || 0) - Date.now())
-  item.timer = setTimeout(
-    () => {
-      if (entries.get(link) !== item || !visible.has(link)) return
-      queue.add(link)
-      drain()
-    },
-    Math.min(wait, 2147483647),
+function isCurrent(link, item) {
+  return (
+    link.contains(item.node) &&
+    urlOf(link) === item.request.url &&
+    item.node.data === (item.rendered ?? item.original)
   )
+}
+
+function display(link, item, result) {
+  const { node, original } = item
+  const tooltip = link.getAttribute('title')
+  item.rendered = original.replace(original.trim(), () => result.title)
+  node.data = item.rendered
+  const mark = markTitle(node)
+  link.title = msg('headline', original.trim()) + '\n' + msg('source', result.evidence)
+  item.undo = () => {
+    mark.remove()
+    if (node.data === item.rendered) node.data = original
+    if (tooltip === null) link.removeAttribute('title')
+    else link.title = tooltip
+  }
 }
 
 // Delegate to support stories appended by infinite scroll, including a
 // thumbnail linking to the same article as its separate headline.
+function visibleLink(url) {
+  for (const [link, item] of queue.visible) if (item.request.url === url) return link
+}
+
 function prioritize(event) {
-  if (!event.isTrusted) return
-  let link = event.target.closest?.('a,' + headingSelector)
-  if (!link || document.hidden) return
-  if (!entries.has(link)) {
-    const url = urlOf(link)
-    if (!url) return
-    link = [...visible].find((candidate) => entries.get(candidate)?.url === url)
-  }
-  const item = entries.get(link)
-  if (!item || (item.started && !renders.has(item.url))) return
-  priorityLink = link
-  if (item.started) return
-  if (!visible.has(link) || item.retryAt > Date.now()) return
-  clearTimeout(item.timer)
-  queue.add(link)
-  drain()
+  if (!event.isTrusted || document.hidden) return
+  const link = event.target.closest?.('a,' + headingSelector)
+  if (!link) return
+  queue.prioritize(queue.items.has(link) ? link : visibleLink(urlOf(link)))
 }
 
 document.addEventListener('pointerover', prioritize, true)
@@ -152,7 +132,7 @@ const renders = new Map()
 let rendering = 0
 
 function stillVisible(url) {
-  return !document.hidden && [...visible].some((link) => entries.get(link)?.url === url)
+  return !document.hidden && !!visibleLink(url)
 }
 
 function renderToutiao(url) {
@@ -187,7 +167,7 @@ function renderToutiao(url) {
 
 function drainRenders() {
   while (renders.size && rendering < 2) {
-    const priorityUrl = entries.get(priorityLink)?.url
+    const priorityUrl = queue.priority?.request.url
     const url = renders.has(priorityUrl) ? priorityUrl : renders.keys().next().value
     const reply = renders.get(url)
     renders.delete(url)
@@ -205,80 +185,11 @@ function drainRenders() {
   }
 }
 
-function drain() {
-  while (!document.hidden && active < MAX_CONCURRENT && queue.size) {
-    const link = queue.has(priorityLink) ? priorityLink : queue.values().next().value
-    queue.delete(link)
-    const item = entries.get(link)
-    if (!item || item.started || !visible.has(link) || !link.isConnected) continue
-    item.started = true
-    active++
-    chrome.runtime
-      .sendMessage({ type: 'rewrite', url: item.url, version })
-      .then((result) => {
-        if (
-          !result ||
-          entries.get(link) !== item ||
-          !link.contains(item.node) ||
-          urlOf(link) !== item.url ||
-          item.node.data !== item.original
-        )
-          return
-        if (result.deferred) {
-          item.started = false
-          schedule(link)
-          return
-        }
-        if (result.retryAt) {
-          // Cooldown skips did not send a request. Only count real attempts.
-          if (result.attempted && item.retried) return
-          if (result.attempted) item.retried = true
-          item.retryAt = result.retryAt
-          item.started = false
-          schedule(link)
-          return
-        }
-        item.rendered = item.original.replace(item.original.trim(), () => result.title)
-        item.node.data = item.rendered
-        item.mark = markTitle(item.node)
-        link.title = msg('headline', item.original.trim()) + '\n' + msg('source', result.evidence)
-      })
-      .catch(() => {})
-      .finally(() => {
-        active--
-        drain()
-      })
-  }
-}
-
-function forget(link, item) {
-  if (priorityLink === link) priorityLink = null
-  observer.unobserve(link)
-  clearTimeout(item.timer)
-  entries.delete(link)
-  queue.delete(link)
-  visible.delete(link)
-  if (item.rendered) {
-    item.mark?.remove()
-    if (item.node.data === item.rendered) item.node.data = item.original
-    if (item.tooltip === null) link.removeAttribute('title')
-    else link.title = item.tooltip
-  }
-}
-
 function inspect(link) {
-  const old = entries.get(link)
+  const old = queue.items.get(link)
+  if (old && link.isConnected && isCurrent(link, old)) return
+  if (old) queue.remove(link)
   const url = urlOf(link)
-  if (old) {
-    if (
-      link.isConnected &&
-      old.url === url &&
-      link.contains(old.node) &&
-      old.node.data === (old.rendered ?? old.original)
-    )
-      return
-    forget(link, old)
-  }
   if (!url || !link.isConnected || link.closest('nav,footer,[contenteditable]')) return
   if (!link.matches('a')) {
     if (location.hostname === 'baijiahao.baidu.com') {
@@ -312,8 +223,7 @@ function inspect(link) {
     }
   }
   if (!best) return
-  entries.set(link, { url, node: best, original: best.data, tooltip: link.getAttribute('title') })
-  observer.observe(link)
+  queue.add(link, { node: best, original: best.data, request: { type: 'rewrite', url, version } })
 }
 
 const changes = new MutationObserver((records) => {
@@ -330,7 +240,7 @@ const changes = new MutationObserver((records) => {
   }
   if (articleURL(location.href)) {
     document.querySelectorAll(headingSelector).forEach((el) => links.add(el))
-    for (const node of entries.keys()) if (!node.isConnected) links.add(node)
+    for (const node of queue.items.keys()) if (!node.isConnected) links.add(node)
   }
   links.forEach(inspect)
 })
@@ -338,7 +248,7 @@ const changes = new MutationObserver((records) => {
 async function refresh() {
   version = await chrome.runtime.sendMessage({ type: 'status' })
   changes.disconnect()
-  for (const [link, item] of entries) forget(link, item)
+  for (const link of queue.items.keys()) queue.remove(link)
   if (!version) return
   document.querySelectorAll('a[href]').forEach(inspect)
   if (articleURL(location.href)) document.querySelectorAll(headingSelector).forEach(inspect)
@@ -351,12 +261,6 @@ async function refresh() {
   })
 }
 
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
-    visible.forEach(schedule)
-    drain()
-  }
-})
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (
     message.type === 'render' &&

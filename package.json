@@ -1,7 +1,7 @@
 {
   "name": "tldr",
   "version": "1.1.4",
-  "description": "Rewrite Chinese news headlines from article text with your own model.",
+  "description": "Rewrite news headlines and summarize X threads in your browser language with your own model.",
   "scripts": {
     "test": "node --test tests/*.test.js",
     "test:article": "node tests/article-sample.js",
@@ -14,8 +14,6 @@
     "type": "git",
     "url": "git+https://github.com/norberia/TLDR.git"
   },
-  "keywords": [],
-  "author": "",
   "license": "MIT",
   "type": "module",
   "bugs": {
@@ -23,7 +21,7 @@
   },
   "homepage": "https://github.com/norberia/TLDR#readme",
   "devDependencies": {
-    "playwright": "^1.66.1"
+    "playwright-core": "^1.66.1"
   },
   "private": true
 }

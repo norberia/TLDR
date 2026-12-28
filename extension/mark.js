@@ -12,10 +12,13 @@ function markTitle(node) {
   const svg = document.createElementNS(ns, 'svg')
   svg.setAttribute('viewBox', '0 0 32 32')
   svg.style.display = 'block'
+  const outline =
+    'M6 3h20a5 5 0 0 1 5 5v12a5 5 0 0 1-5 5H15l-8 6v-6H6a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5z'
   const bubble = document.createElementNS(ns, 'path')
   bubble.setAttribute(
     'd',
-    'M6 3h20a5 5 0 0 1 5 5v12a5 5 0 0 1-5 5H15l-8 6v-6H6a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5zm0 9v4h11v-4zm17 0a4 4 0 1 0 0 8 4 4 0 1 0 0-8zm0 2.4a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 1 1 0-3.2z',
+    outline +
+      'm0 9v4h11v-4zm17 0a4 4 0 1 0 0 8 4 4 0 1 0 0-8zm0 2.4a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 1 1 0-3.2z',
   )
   bubble.setAttribute('fill-rule', 'evenodd')
   // Use the headline's text brightness rather than the OS theme. An image
@@ -29,7 +32,7 @@ function markTitle(node) {
   const contrast = lightText ? '#111' : 'white'
   bubble.setAttribute('fill', lightText ? 'white' : '#111')
   const backing = document.createElementNS(ns, 'path')
-  backing.setAttribute('d', bubble.getAttribute('d').split('z')[0] + 'z')
+  backing.setAttribute('d', outline)
   backing.setAttribute('fill', contrast)
   backing.setAttribute('stroke', contrast)
   backing.setAttribute('stroke-width', '2')

@@ -17,48 +17,47 @@ chrome.runtime.onInstalled.addListener(async () => {
 const pending = new Map()
 let pausedUntil = 0
 
+// Share requests across tabs. A cooldown skip does not spend a retry.
+function requestOnce(key, run) {
+  if (Date.now() < pausedUntil) return { retryAt: pausedUntil }
+  const current = pending.get(key)
+  if (current) return current
+  const request = run().finally(() => pending.delete(key))
+  pending.set(key, request)
+  return request
+}
+
 function rateLimitDeadline(value) {
   const now = Date.now()
   const deadline = /^\d+$/.test(value) ? now + Number(value) * 1000 : Date.parse(value)
   return Number.isFinite(deadline) ? Math.max(now + 1000, deadline) : now + 5000
 }
+
 const ttl = 24 * 3600 * 1000
-let writes = Promise.resolve()
-function remember(url, result, version) {
-  // Serialize read-modify-write operations from simultaneous tabs.
-  writes = writes
-    .catch(() => {})
-    .then(async () => {
-      const { config, cache = {} } = await local.get(['config', 'cache'])
-      if (config?.version !== version) return
-      cache[url] = { result, time: Date.now(), version }
-      const current = Object.entries(cache)
-        .filter(([, item]) => Date.now() - item.time < ttl && item.version === version)
-        .sort((a, b) => b[1].time - a[1].time)
-        .slice(0, 500)
-      await local.set({ cache: Object.fromEntries(current) })
-    })
-  return writes
+function remember(key, result, version) {
+  // Serialize updates from concurrent requests, just like the usage counter.
+  return navigator.locks.request('tldr-news-cache', async () => {
+    const { config, cache = {} } = await local.get(['config', 'cache'])
+    if (config?.version !== version) return
+    const time = Date.now()
+    cache[key] = { result, time, version }
+    const current = Object.entries(cache)
+      .filter(([, item]) => time - item.time < ttl && item.version === version)
+      .sort((a, b) => b[1].time - a[1].time)
+      .slice(0, 500)
+    await local.set({ cache: Object.fromEntries(current) })
+  })
 }
 
 async function fetchBody(url, sender) {
-  if (articleURL(sender.url) === url) {
-    return chrome.tabs.sendMessage(
-      sender.tab.id,
-      { type: 'current', url },
-      { documentId: sender.documentId },
-    )
-  }
+  const askPage = (type, html) =>
+    chrome.tabs.sendMessage(sender.tab.id, { type, url, html }, { documentId: sender.documentId })
+  if (articleURL(sender.url) === url) return askPage('current')
   if (
     url.startsWith('https://www.toutiao.com/article/') &&
     sender.origin === 'https://www.toutiao.com'
-  ) {
-    return chrome.tabs.sendMessage(
-      sender.tab.id,
-      { type: 'render', url },
-      { documentId: sender.documentId },
-    )
-  }
+  )
+    return askPage('render')
   const response = await fetch(url, {
     credentials: 'omit',
     redirect: 'error',
@@ -75,15 +74,10 @@ async function fetchBody(url, sender) {
   const encoding = /charset=["']?gb/i.test(response.headers.get('content-type') + meta)
     ? 'gb18030'
     : 'utf-8'
-  const html = new TextDecoder(encoding).decode(bytes)
-  return chrome.tabs.sendMessage(
-    sender.tab.id,
-    { type: 'extract', html, url },
-    { documentId: sender.documentId },
-  )
+  return askPage('extract', new TextDecoder(encoding).decode(bytes))
 }
 
-async function read(url, sender, config) {
+async function read(url, sender, config, cacheKey) {
   let body
   try {
     body = await fetchBody(url, sender)
@@ -93,22 +87,18 @@ async function read(url, sender, config) {
     return null
   }
   if (body?.deferred) return { deferred: true }
-  if (
-    typeof body !== 'string' ||
-    !body ||
-    (await local.get('config')).config?.version !== config.version
-  )
-    return null
-  if (Date.now() < pausedUntil) return { retryAt: pausedUntil, attempted: false }
+  if (typeof body !== 'string' || !body) return null
   const result = await ask(config, body, 'news')
-  if (result?.title) await remember(outputLanguage() + ':' + url, result, config.version)
+  if (result?.title) await remember(cacheKey, result, config.version)
   return result
 }
 
 async function ask(config, body, kind) {
-  let result
+  // Fetching an article or hashing a thread can outlive a settings change.
+  if ((await local.get('config')).config?.version !== config.version) return null
+  if (Date.now() < pausedUntil) return { retryAt: pausedUntil }
   try {
-    result = await generate(config, body, kind)
+    return await generate(config, body, kind)
   } catch (error) {
     if ((await local.get('config')).config?.version !== config.version) return null
     if ([401, 402, 403].includes(error.status)) {
@@ -125,18 +115,15 @@ async function ask(config, body, kind) {
     }
     return null
   }
-  return result
 }
 
 // Keep X text out of the persistent news cache. A changed post or a newly
 // loaded continuation gets a different key. Only summaries live in memory.
 const postCache = new Map()
 async function summarize(posts, config, key) {
-  if ((await local.get('config')).config?.version !== config.version) return null
   const text = posts.map((p) => p.text).join('\n\n')
   const partial = xThread.incomplete(posts) || text.length > 6000
-  const excerpt = xThread.excerpt(text)
-  const result = await ask(config, excerpt, 'post')
+  const result = await ask(config, xThread.excerpt(text), 'post')
   if (!result?.title) return result
   if (result.evidence.includes('…中间省略…')) return null
   const value = { ...result, partial, count: text.length > 6000 ? 1 : posts.length }
@@ -145,14 +132,10 @@ async function summarize(posts, config, key) {
   return value
 }
 
-async function handlePost(message, sender, config) {
-  const { posts } = message
+async function handlePost(posts, sender, config) {
   if (
     sender.origin !== 'https://x.com' ||
-    !sender.tab ||
     sender.frameId !== 0 ||
-    !config ||
-    message.version !== config.version ||
     !Array.isArray(posts) ||
     !posts.length ||
     posts.length > 12 ||
@@ -171,22 +154,10 @@ async function handlePost(message, sender, config) {
     'SHA-256',
     new TextEncoder().encode(JSON.stringify(posts)),
   )
-  const key =
-    'post:' +
-    outputLanguage() +
-    ':' +
-    config.version +
-    ':' +
-    Array.from(new Uint8Array(digest)).join('.')
+  const key = `post:${outputLanguage()}:${config.version}:${new Uint8Array(digest)}`
   const cached = postCache.get(key)
   if (cached?.expires > Date.now()) return cached.value
-  if (Date.now() < pausedUntil) return { retryAt: pausedUntil, attempted: false }
-  if (!pending.has(key))
-    pending.set(
-      key,
-      summarize(posts, config, key).finally(() => pending.delete(key)),
-    )
-  return pending.get(key)
+  return requestOnce(key, () => summarize(posts, config, key))
 }
 
 async function handle(message, sender) {
@@ -199,22 +170,15 @@ async function handle(message, sender) {
     return null
   }
   if (message.type === 'status') return config.version
-  if (message.type === 'post') return handlePost(message, sender, config)
+  if (!sender.tab || config.version !== message.version) return null
+  if (message.type === 'post') return handlePost(message.posts, sender, config)
   const url = articleURL(message.url)
-  if (!url || !sender.tab || !config || config.version !== message.version) return null
+  if (!url) return null
   const { cache } = await local.get('cache')
   const cacheKey = outputLanguage() + ':' + url
   const hit = cache?.[cacheKey]
   if (hit?.version === config.version && Date.now() - hit.time < ttl) return hit.result
-  if (Date.now() < pausedUntil) return { retryAt: pausedUntil, attempted: false }
-  const key = config.version + cacheKey
-  if (!pending.has(key)) {
-    pending.set(
-      key,
-      read(url, sender, config).finally(() => pending.delete(key)),
-    )
-  }
-  return pending.get(key)
+  return requestOnce(config.version + cacheKey, () => read(url, sender, config, cacheKey))
 }
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {

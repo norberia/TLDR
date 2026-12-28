@@ -1,26 +1,13 @@
-import { browserPath } from '../scripts/brave.js'
+import { launchBrave } from '../scripts/brave.js'
 // Replay a locally saved article in a disposable profile. Never navigate to
 // the source page or load its scripts, assets, credentials or real model.
-import { chromium } from 'playwright'
 import { readFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
 
 const file = process.argv[2] || 'samples/article.html'
 if (!/\.html?$/i.test(file)) throw Error('请提供本地 .html 或 .htm 文件')
 const raw = await readFile(file, 'utf8')
-const dir = resolve('extension')
-const context = await chromium.launchPersistentContext('', {
-  channel: 'chromium',
-  executablePath: await browserPath(),
-  headless: true,
-  args: [
-    '--disable-extensions-except=' + dir,
-    '--load-extension=' + dir,
-    '--host-resolver-rules=MAP * ~NOTFOUND',
-  ],
-})
+const { context, worker } = await launchBrave()
 try {
-  const worker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'))
   const list = 'https://news.baidu.com/'
   // Synthetic IDs keep the two tests independent of the extension cache.
   const article = 'https://baijiahao.baidu.com/s?id=100000000000000000'

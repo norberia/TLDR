@@ -1,8 +1,6 @@
-import { browserPath } from '../scripts/brave.js'
+import { launchBrave } from '../scripts/brave.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright'
-import { resolve } from 'node:path'
 
 test(
   'MV3: settings, lazy news links, grounded titles, cache and fallback',
@@ -10,16 +8,9 @@ test(
   async (t) => {
     const calls = []
     const evidence = '市气象台预计，受冷空气影响，明天全市平均气温将下降12℃，最低气温预计为5℃。'
-    const dir = resolve('extension')
     const modelURL = 'https://www.sohu.com/v1/chat/completions'
-    const context = await chromium.launchPersistentContext('', {
-      channel: 'chromium',
-      executablePath: await browserPath(),
-      headless: true,
-      args: ['--disable-extensions-except=' + dir, '--load-extension=' + dir],
-    })
+    const { context, worker } = await launchBrave()
     t.after(() => context.close())
-    const worker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'))
     const origin = 'chrome-extension://' + new URL(worker.url()).host
     const lang = await worker.evaluate(() => chrome.i18n.getMessage('language'))
     const title =
@@ -199,16 +190,13 @@ test(
       let active = 0
       let peak = 0
       let total = 0
-      let release
-      const gate = new Promise((resolve) => {
-        release = resolve
-      })
+      const gate = Promise.withResolvers()
       await context.route(modelURL, async (route) => {
         active++
         total++
         const position = total
         peak = Math.max(peak, active)
-        await gate
+        await gate.promise
         if (position > 1 && position <= 10)
           await page.locator('a').last().locator('[data-tldr-mark]').waitFor()
         await new Promise((resolve) => setTimeout(resolve, 100))
@@ -229,7 +217,7 @@ test(
         assert.equal(total, 10)
         assert.equal(await page.locator('[data-tldr-mark]').count(), 0)
       } finally {
-        release()
+        gate.resolve()
       }
       await page.locator('[data-tldr-mark]').nth(19).waitFor()
       assert.ok(hits.filter((url) => url.includes('doc-batch'))[10].endsWith('doc-batch19.shtml'))
@@ -370,5 +358,45 @@ test(
     })
     await page.fill('#base', 'https://other.example/v1')
     assert.equal(await page.inputValue('#key'), '')
+    await t.test(
+      'reusing a news link while a request is pending preserves the new headline',
+      async () => {
+        const list = 'https://news.sina.com.cn/reuse/'
+        const gate = Promise.withResolvers()
+        await context.route(list, (route) =>
+          route.fulfill({
+            contentType: 'text/html; charset=utf-8',
+            body: `<a href="/c/doc-reuse.shtml">${original}</a>`,
+          }),
+        )
+        await context.route(modelURL, async (route) => {
+          await gate.promise
+          return route.fulfill({
+            json: { choices: [{ message: { content: JSON.stringify({ title, evidence }) } }] },
+          })
+        })
+        const started = context.waitForEvent('request', {
+          predicate: (req) => req.url() === modelURL,
+          timeout: 5000,
+        })
+        await page.goto(list)
+        try {
+          await started
+          await page.locator('a').evaluate((link) => {
+            link.after(link.cloneNode(true))
+            link.href = '/category/'
+            link.textContent = '新闻分类'
+            link.title = '栏目'
+          })
+        } finally {
+          gate.resolve()
+        }
+        await page.locator('a').last().getByText(title).waitFor()
+        const reused = page.locator('a').first()
+        assert.equal(await reused.innerText(), '新闻分类')
+        assert.equal(await reused.getAttribute('title'), '栏目')
+        assert.equal(await reused.locator('[data-tldr-mark]').count(), 0)
+      },
+    )
   },
 )
